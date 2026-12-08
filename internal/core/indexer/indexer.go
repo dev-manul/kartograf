@@ -73,7 +73,7 @@ func Run(opts Options) (*Stats, error) {
 		return nil, err
 	}
 
-	entries, modules, err := collect(opts.Root, opts.Cfg)
+	entries, scope, err := collect(opts.Root, opts.Cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -89,7 +89,7 @@ func Run(opts Options) (*Stats, error) {
 		go func() {
 			defer wg.Done()
 			for e := range jobs {
-				results <- process(opts, known, modules, e)
+				results <- process(opts, known, scope, e)
 			}
 		}()
 	}
@@ -163,7 +163,7 @@ func Run(opts Options) (*Stats, error) {
 	return stats, nil
 }
 
-func process(opts Options, known map[string]store.FileMeta, modules map[string]string, e entry) result {
+func process(opts Options, known map[string]store.FileMeta, scope lang.ExtractOptions, e entry) result {
 	prev, ok := known[e.rel]
 	// Stat fast path: same size and mtime as last time — assume
 	// unchanged without reading the file (same trade-off git makes).
@@ -187,7 +187,8 @@ func process(opts Options, known map[string]store.FileMeta, modules map[string]s
 	}
 	// Vendor code is indexed shallow: declarations and hierarchy only,
 	// its internal call graph is noise.
-	fi, err := adapter.ExtractFile(e.rel, data, lang.ExtractOptions{SkipRefs: e.vendor, Modules: modules})
+	scope.SkipRefs = e.vendor
+	fi, err := adapter.ExtractFile(e.rel, data, scope)
 	if err != nil {
 		return result{entry: e, err: err}
 	}
@@ -202,11 +203,13 @@ func process(opts Options, known map[string]store.FileMeta, modules map[string]s
 }
 
 // collect walks the project and returns candidate files plus the
-// module map (dir -> module name from go.mod files met on the way).
+// module and chart maps (dir -> name from the go.mod, package.json and
+// Chart.yaml files met on the way).
 // Non-vendor paths respect .gitignore (all nested files) plus config
 // excludes; vendor directories bypass gitignore (they are usually
 // ignored) and are included or skipped wholesale per config.
-func collect(root string, cfg config.Config) ([]entry, map[string]string, error) {
+func collect(root string, cfg config.Config) ([]entry, lang.ExtractOptions, error) {
+	var none lang.ExtractOptions
 	matcher := Matcher(root, cfg)
 
 	roots := cfg.Include
@@ -216,6 +219,7 @@ func collect(root string, cfg config.Config) ([]entry, map[string]string, error)
 
 	var entries []entry
 	modules := map[string]string{}
+	charts := map[string]string{}
 	for _, r := range roots {
 		base := filepath.Join(root, filepath.FromSlash(r))
 		err := filepath.WalkDir(base, func(path string, d fs.DirEntry, err error) error {
@@ -258,6 +262,9 @@ func collect(root string, cfg config.Config) ([]entry, map[string]string, error)
 				}
 				return nil
 			}
+			if d.Name() == "Chart.yaml" && !vendor {
+				charts[filepath.ToSlash(filepath.Dir(rel))] = readChartName(path)
+			}
 			if lang.ForPath(rel) == nil {
 				return nil
 			}
@@ -277,10 +284,34 @@ func collect(root string, cfg config.Config) ([]entry, map[string]string, error)
 			return nil
 		})
 		if err != nil {
-			return nil, nil, err
+			return nil, none, err
 		}
 	}
-	return entries, modules, nil
+	// Scoped adapters can only answer once the whole tree is known:
+	// the Chart.yaml that makes a file theirs may be met after it.
+	scope := lang.ExtractOptions{Modules: modules, Charts: charts}
+	kept := entries[:0]
+	for _, e := range entries {
+		if s, ok := lang.ForPath(e.rel).(lang.Scoped); ok && !s.Owns(e.rel, scope) {
+			continue
+		}
+		kept = append(kept, e)
+	}
+	return kept, scope, nil
+}
+
+// readChartName extracts the top-level "name" from a Chart.yaml.
+func readChartName(path string) string {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		if rest, ok := strings.CutPrefix(line, "name:"); ok {
+			return strings.Trim(strings.TrimSpace(rest), `"'`)
+		}
+	}
+	return ""
 }
 
 // readPackageName extracts the "name" field from a package.json.

@@ -135,7 +135,10 @@ func (e *Engine) SearchSymbols(q, kind, name, pathPrefix string, limit, offset i
 // name has no exact match, it is retried as a suffix (short names like
 // "UserService" or "UserService::run()" work).
 func (e *Engine) GetSymbol(fqn string) ([]SymbolHit, error) {
-	rows, err := e.s.DB().Query(`SELECT `+symbolCols+` WHERE s.fqn = ? LIMIT 20`, fqn)
+	// A callable may be named without its "()": Helm templates have no
+	// namespace in front of the name for the suffix lookup to hook on.
+	rows, err := e.s.DB().Query(`SELECT `+symbolCols+` WHERE s.fqn IN (?, ?)
+		ORDER BY s.fqn != ? LIMIT 20`, fqn, strings.TrimSuffix(fqn, "()")+"()", fqn)
 	if err != nil {
 		return nil, err
 	}

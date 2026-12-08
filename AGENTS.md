@@ -6,7 +6,8 @@ Guidance for AI agents working in this repository.
 
 kartograf builds a code map (symbols, references, call graph) of a
 project into SQLite and serves it to AI agents over MCP (stdio).
-Tree-sitter parsing, language-agnostic core, PHP/Go/TS adapters, an
+Tree-sitter parsing, language-agnostic core, PHP/Go/TS adapters, a
+Helm chart adapter (text/template parser, no tree-sitter), an
 optional type-inference enrichment layer (go/types, PHPStan).
 
 ## Build & test
@@ -38,6 +39,8 @@ that is intentional, add `-tags sqlite_fts5` or use make.
 - `internal/core/query` — read side used by MCP tools.
 - `internal/lang/php`, `internal/lang/golang`, `internal/lang/ts` —
   tree-sitter adapters.
+- `internal/lang/helm` — Helm charts: `text/template/parse` for
+  templates, yaml.v3 for values and Chart.yaml.
 - `internal/enrich` — go/types pass and PHPStan rule scaffolding +
   JSONL import.
 - `internal/mcpserver` — MCP tool definitions.
@@ -87,6 +90,15 @@ that is intentional, add `-tags sqlite_fts5` or use make.
   (`barrel#*` is a star of the whole module). References, callers,
   callees and impact follow them a few hops. Vendor files still skip
   those edges (`SkipRefs`).
+- **Helm specifics**: the adapter claims `.yaml/.yml/.tpl/.txt` but
+  implements `lang.Scoped` — the indexer keeps only files under a
+  directory with a `Chart.yaml` (`ExtractOptions.Charts`), so YAML
+  elsewhere never enters the index. Template names are global FQNs
+  (`nats.fullname()`), as Helm resolves them; values keys are
+  `<chart dir>#Values.a.b` with one declaration per values file. A
+  values reference inside a `define` is `resolved=false` (the context
+  is the caller's). `define` ranges come from a hand scan of the
+  actions: the parser keeps no end position for them.
 - **Vendor code** is indexed shallow (`SkipRefs`): declarations and
   hierarchy only. Don't emit call edges from vendor files.
 - **Bulk vs incremental writes**: an empty database takes

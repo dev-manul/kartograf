@@ -12,7 +12,8 @@
 Builds a code map of a project (symbols, references, call graph) and
 serves it to AI agents over MCP. Parsing is tree-sitter based, the
 core is language-agnostic; **PHP**, **Go** and **TypeScript/JavaScript**
-adapters are implemented.
+adapters are implemented, plus **Helm** charts (named templates and
+values).
 
 ## Features
 
@@ -28,6 +29,15 @@ adapters are implemented.
   `instanceof`, attributes, inheritance and trait/embedding facts.
   JSX component renders become call edges; TS imports resolve through
   relative paths and workspace package names (package.json).
+- Helm charts (any directory with a `Chart.yaml`): `define` blocks
+  are functions and `include`/`template` are calls, so callers, callees
+  and impact work on helpers; every key of a values file is a property
+  (`api#Values.app.replicaCount`, one declaration per environment
+  file) and `.Values.*` in templates are references to it, followed
+  through `with`, `$x := .Values.a` and `index` with literal keys. A
+  manifest (`api/templates/deployment#Deployment`) is the enclosing
+  symbol of what its YAML document reads. YAML outside a chart is not
+  indexed.
 - Incremental indexing into SQLite + FTS5: stat fast path
   (mtime+size), sha256 as the source of truth, so branch switches
   reindex only real diffs. Vendor code is indexed shallow
@@ -287,6 +297,8 @@ indexed bypassing gitignore and flagged as vendor.
   traversals.
 - `internal/lang/php`, `internal/lang/golang`, `internal/lang/ts` —
   tree-sitter adapters.
+- `internal/lang/helm` — Helm chart adapter (text/template parser and
+  yaml.v3, no tree-sitter).
 - `internal/enrich` — go/types and PHPStan enrichment.
 - `internal/mcpserver` — MCP tools over the query engine.
 - `internal/taskctx` — per-branch working notes, outside the index.

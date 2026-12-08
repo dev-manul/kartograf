@@ -1,0 +1,20 @@
+# Application settings.
+app:
+  env: production
+  replicaCount: 3
+  labels:
+    team: core
+resources:
+  limits:
+    cpu: "500m"
+containers:
+  - name: main
+    image:
+      repository: registry.example.com/demo
+service:
+  enabled: true
+  port: 8080
+notes: |
+  first line
+  second line
+last: 1

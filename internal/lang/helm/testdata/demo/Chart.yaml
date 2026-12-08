@@ -1,0 +1,10 @@
+apiVersion: v2
+name: demo
+version: ${CHART_VER}
+dependencies:
+  - name: go-app-lib
+    version: ${CHART_VER}
+    repository: "oci://registry.example.com/charts/go-app"
+  - name: redis
+    alias: cache
+    repository: file://../redis

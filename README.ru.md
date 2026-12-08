@@ -11,7 +11,8 @@
 
 Строит карту кода проекта (символы, ссылки, граф вызовов) и отдаёт её
 AI-агентам через MCP. Парсинг — tree-sitter, ядро языконезависимое;
-реализованы адаптеры **PHP**, **Go** и **TypeScript/JavaScript**.
+реализованы адаптеры **PHP**, **Go** и **TypeScript/JavaScript**, а
+также чарты **Helm** (именованные шаблоны и values).
 
 ## Возможности
 
@@ -27,6 +28,14 @@ AI-агентам через MCP. Парсинг — tree-sitter, ядро яз�
   `instanceof`, атрибуты, наследование и трейты/embedding. Рендер
   JSX-компонента — ребро вызова; импорты TS резолвятся по
   относительным путям и именам workspace-пакетов (package.json).
+- Чарты Helm (любой каталог с `Chart.yaml`): блоки `define` —
+  функции, `include`/`template` — вызовы, так что callers, callees и
+  impact работают по хелперам; каждый ключ values-файла — свойство
+  (`api#Values.app.replicaCount`, по декларации на файл окружения), а
+  `.Values.*` в шаблонах — ссылки на него, в том числе через `with`,
+  `$x := .Values.a` и `index` с литеральными ключами. Манифест
+  (`api/templates/deployment#Deployment`) — объемлющий символ для
+  всего, что читает его YAML-документ. YAML вне чарта не индексируется.
 - Инкрементальный индекс в SQLite + FTS5: stat-фастпас (mtime+size),
   sha256 как источник истины — переключение веток реиндексирует только
   реальный дифф. Vendor индексируется неглубоко (декларации +
@@ -289,6 +298,8 @@ stats:
 - `internal/core/query` — чтение: поиск, lookups, обходы графа.
 - `internal/lang/php`, `internal/lang/golang`, `internal/lang/ts` —
   tree-sitter адаптеры.
+- `internal/lang/helm` — адаптер чартов Helm (парсер text/template и
+  yaml.v3, без tree-sitter).
 - `internal/enrich` — обогащение go/types и PHPStan.
 - `internal/mcpserver` — MCP-тулзы поверх query-движка.
 - `internal/taskctx` — рабочие заметки по веткам, вне индекса.
