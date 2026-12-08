@@ -125,26 +125,80 @@ func gitRepos(root string) ([]string, error) {
 	return repos, err
 }
 
-// Repo resolves a root-relative repository directory returned by
-// FindTask. An empty rel is the serve root. The result must be a git
-// checkout inside root.
+// Repo resolves the repository a tool call is about. rel is what the
+// caller knows: a root-relative directory from FindTask, an absolute
+// path, or any directory inside the repository (the agent's working
+// directory) — the enclosing checkout is used. An empty rel is the
+// serve root; when the root is a workspace of several repositories and
+// not a checkout itself, the error names them so the caller can retry.
 func Repo(root, rel string) (string, error) {
 	root, err := filepath.Abs(root)
 	if err != nil {
 		return "", err
 	}
-	rel = strings.Trim(filepath.ToSlash(strings.TrimSpace(rel)), "/")
+	rel = strings.TrimSpace(rel)
+	if filepath.IsAbs(rel) {
+		inside, err := filepath.Rel(root, filepath.Clean(rel))
+		if err != nil {
+			return "", fmt.Errorf("task context: repo %q escapes the project", rel)
+		}
+		rel = inside
+	}
+	rel = strings.Trim(filepath.ToSlash(rel), "/")
 	if rel == "" || rel == "." {
-		return root, nil
+		if isCheckout(root) {
+			return root, nil
+		}
+		return workspaceRepo(root)
 	}
 	cleaned := filepath.Clean(filepath.FromSlash(rel))
 	if cleaned == ".." || strings.HasPrefix(cleaned, ".."+string(filepath.Separator)) || filepath.IsAbs(cleaned) {
 		return "", fmt.Errorf("task context: repo %q escapes the project", rel)
 	}
-	abs := filepath.Join(root, cleaned)
-	info, err := os.Stat(filepath.Join(abs, ".git"))
-	if err != nil || (!info.IsDir() && !info.Mode().IsRegular()) {
-		return "", fmt.Errorf("task context: %s is not a git repository", rel)
+	for dir := filepath.Join(root, cleaned); ; dir = filepath.Dir(dir) {
+		if isCheckout(dir) {
+			return dir, nil
+		}
+		if dir == root || len(dir) <= len(root) {
+			return "", fmt.Errorf("task context: %s is not a git repository", rel)
+		}
 	}
-	return abs, nil
+}
+
+func isCheckout(dir string) bool {
+	info, err := os.Stat(filepath.Join(dir, ".git"))
+	return err == nil && (info.IsDir() || info.Mode().IsRegular())
+}
+
+// workspaceRepo picks the repository for a call that named none while
+// the serve root is not a checkout: the only one below it, or an error
+// that lists the candidates.
+func workspaceRepo(root string) (string, error) {
+	repos, err := gitRepos(root)
+	if err != nil {
+		return "", err
+	}
+	switch len(repos) {
+	case 0:
+		return root, nil // let git report that this is not a repository
+	case 1:
+		return repos[0], nil
+	}
+	const shown = 30
+	names := make([]string, 0, shown)
+	for _, r := range repos {
+		if len(names) == shown {
+			break
+		}
+		if name, err := filepath.Rel(root, r); err == nil {
+			names = append(names, filepath.ToSlash(name))
+		}
+	}
+	more := ""
+	if len(repos) > shown {
+		more = fmt.Sprintf(" and %d more", len(repos)-shown)
+	}
+	return "", fmt.Errorf("task context: the project root holds %d git repositories and is not one itself; "+
+		"pass repo — the directory you are working in (a path inside the repository also works): %s%s",
+		len(repos), strings.Join(names, ", "), more)
 }

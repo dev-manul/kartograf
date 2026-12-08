@@ -13,15 +13,15 @@ import (
 	"github.com/dev-manul/kartograf/internal/taskctx"
 )
 
-const taskContextInstructions = "Task notes are a handoff so a new chat can resume the work days later. When you pause or finish work on a branch, call put_task_context once with: goal, what changed (key files and symbols), decisions and why, what is left, how to verify. Skip the call when that handoff would be unchanged, and do not mention it in the reply. If a kartograf_task block for this branch is already present, do not call get_task_context. If the user brings follow-ups and the current branch has no note, read the matching branch from kartograf_tasks or list_task_contexts before exploring the code. If the user names a task id rather than a branch, call find_task, then get_task_context or branch_changes with that repo and branch. If a kartograf_branch block lists files, call branch_changes for their symbols instead of rereading the branch."
+const taskContextInstructions = "Task notes are a handoff so a new chat can resume the work days later. When you pause or finish work on a branch, call put_task_context once with: goal, what changed (key files and symbols), decisions and why, what is left, how to verify. Skip the call when that handoff would be unchanged, and do not mention it in the reply. If a kartograf_task block for this branch is already present, do not call get_task_context. If the user brings follow-ups and the current branch has no note, read the matching branch from kartograf_tasks or list_task_contexts before exploring the code. If the user names a task id rather than a branch, call find_task, then get_task_context or branch_changes with that repo and branch. If a kartograf_branch block lists files, call branch_changes for their symbols instead of rereading the branch. When the project root holds several repositories, pass repo to these tools: the directory you are working in."
 
 type taskContextIn struct {
-	Repo   string `json:"repo,omitempty" jsonschema:"root-relative repository from find_task; omit for the project root"`
+	Repo   string `json:"repo,omitempty" jsonschema:"repository the branch lives in: the directory you are working in or a repository from find_task (a path inside it also works). Omit when the project root is itself the repository"`
 	Branch string `json:"branch,omitempty" jsonschema:"git branch; omit to use the branch checked out in the project root"`
 }
 
 type putTaskContextIn struct {
-	Repo   string `json:"repo,omitempty" jsonschema:"root-relative repository from find_task; omit for the project root"`
+	Repo   string `json:"repo,omitempty" jsonschema:"repository the branch lives in: the directory you are working in or a repository from find_task (a path inside it also works). Omit when the project root is itself the repository"`
 	Branch string `json:"branch,omitempty" jsonschema:"git branch; omit to use the branch checked out in the project root"`
 	Body   string `json:"body" jsonschema:"handoff for a later chat: goal, what changed (files and symbols), decisions and why, what is left, how to verify. A blank body deletes the note"`
 }
@@ -33,7 +33,9 @@ type taskContextOut struct {
 	StaleFiles []string `json:"staleFiles,omitempty"`
 }
 
-type listTaskContextIn struct{}
+type listTaskContextIn struct {
+	Repo string `json:"repo,omitempty" jsonschema:"repository to list notes of: the directory you are working in (a path inside it also works). Omit when the project root is itself the repository"`
+}
 
 type taskContextSummary struct {
 	Branch    string `json:"branch"`
@@ -86,7 +88,7 @@ func registerTaskContext(s *mcp.Server, q *query.Engine, root string) {
 	})
 
 	type branchChangesIn struct {
-		Repo   string `json:"repo,omitempty" jsonschema:"root-relative repository from find_task; omit for the project root"`
+		Repo   string `json:"repo,omitempty" jsonschema:"repository the branch lives in: the directory you are working in or a repository from find_task (a path inside it also works). Omit when the project root is itself the repository"`
 		Branch string `json:"branch,omitempty" jsonschema:"git branch; omit to use the branch checked out in the project root"`
 	}
 	type branchFile struct {
@@ -185,7 +187,11 @@ func registerTaskContext(s *mcp.Server, q *query.Engine, root string) {
 		Description: "List branches that have a handoff note: name, updatedAt, and the first line. " +
 			"Use this when follow-up work arrives and the current branch has no note.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in listTaskContextIn) (*mcp.CallToolResult, listTaskContextOut, error) {
-		list, err := taskctx.List(root)
+		dir, err := taskctx.Repo(root, in.Repo)
+		if err != nil {
+			return nil, listTaskContextOut{}, err
+		}
+		list, err := taskctx.List(dir)
 		if err != nil {
 			return nil, listTaskContextOut{}, err
 		}

@@ -403,6 +403,35 @@ func TestFindTask(t *testing.T) {
 	if _, err := Repo(root, "../secrets"); err == nil {
 		t.Fatal("escape")
 	}
+	// The agent names what it knows: its working directory, absolute or
+	// below the repository root.
+	sub := filepath.Join(pay, "src", "report")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range []string{"payments/src/report", sub, pay} {
+		if got, err := Repo(root, rel); err != nil || got != pay {
+			t.Fatalf("Repo(%q) = %q %v", rel, got, err)
+		}
+	}
+	if _, err := Repo(root, filepath.Dir(root)); err == nil {
+		t.Fatal("absolute path outside the project")
+	}
+	if _, err := Repo(root, "docs"); err == nil {
+		t.Fatal("a directory outside every repository")
+	}
+	// A workspace root is not a checkout: the error lists where to go.
+	_, err = Repo(root, "")
+	if err == nil || !strings.Contains(err.Error(), "auth, payments") {
+		t.Fatalf("workspace root without repo: %v", err)
+	}
+	// With a single repository below the root there is nothing to ask.
+	solo := t.TempDir()
+	only := filepath.Join(solo, "service")
+	initAt(t, only)
+	if got, err := Repo(solo, ""); err != nil || got != only {
+		t.Fatalf("single nested repo = %q %v", got, err)
+	}
 	hits, err = FindTask(root, "NOPE")
 	if err != nil {
 		t.Fatal(err)

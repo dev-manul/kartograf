@@ -173,6 +173,12 @@ agent writes it when work pauses, not on every turn. One note is at
 most 4 KiB. Paths named in the note that were committed afterwards
 come back as `staleFiles`, so a later chat can see the code has moved.
 
+When the served root is a folder of repositories and not a checkout
+itself, the note tools take `repo`: the directory the agent works in,
+or any path inside the repository. Without it the error lists the
+repositories to choose from; a root with a single repository below it
+needs no `repo` at all.
+
 Notes live under the repository's common git directory
 (`<git-common-dir>/kartograf/context/`), outside the working tree and
 outside the index database, so `git checkout` and `index --rebuild`
