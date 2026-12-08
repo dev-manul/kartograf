@@ -69,6 +69,12 @@ values) and **GitLab CI** pipelines (jobs and their variables).
   `find_references table#users` lists the functions that query the
   table, across services, with reads told from writes. Names that are
   interpolated or built by a query builder or an ORM are not seen.
+- Services meet on shared strings: a queue routing key, a topic, a
+  header or an event name is a constant in each service, in each
+  service's language. `get_symbol` on a constant set to a string lists
+  the constants elsewhere holding the same string (`sameValue`), so the
+  publisher's side leads to the consumer's; `find_references` on each
+  gives its users. Values under five characters are ignored.
 - When the agent greps for a name the index holds (`grep`, `rg`,
   `git grep`, or Claude Code's own search tool), the PostToolUse hook
   adds where that symbol is declared and which tool answers the rest

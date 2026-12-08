@@ -87,3 +87,46 @@ func TestHandle(t *testing.T) {
 		t.Errorf("tests = %v", tests)
 	}
 }
+
+// Constants in two services holding the same string find each other.
+func TestSameValue(t *testing.T) {
+	golang.Register()
+	root := t.TempDir()
+	for rel, content := range map[string]string{
+		"pub/go.mod":  "module example.com/pub\n\ngo 1.22\n",
+		"pub/keys.go": "package pub\n\nconst ClicksKey = \"stats.store.clicks\"\n\nconst Short = \"id\"\n",
+		"sub/go.mod":  "module example.com/sub\n\ngo 1.22\n",
+		"sub/keys.go": "package sub\n\nconst (\n\tQueue = `stats.store.clicks`\n\tOther = \"stats.store.clicks.v2\"\n\tID    = \"id\"\n)\n",
+	} {
+		p := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s, err := store.Open(filepath.Join(t.TempDir(), "index.db"), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	if _, err := indexer.Run(indexer.Options{Root: root, Store: s, Cfg: config.Default()}); err != nil {
+		t.Fatal(err)
+	}
+	e := New(s, root)
+
+	hits, err := e.GetSymbol("example.com/pub.ClicksKey")
+	if err != nil || len(hits) != 1 {
+		t.Fatalf("GetSymbol = %+v, %v", hits, err)
+	}
+	same, err := e.SameValue(hits[0], 10)
+	if err != nil || len(same) != 1 || same[0].FQN != "example.com/sub.Queue" {
+		t.Errorf("SameValue(ClicksKey) = %+v, %v (signature %q)", same, err, hits[0].Signature)
+	}
+	// A two-letter value is too common to mean anything.
+	hits, _ = e.GetSymbol("example.com/pub.Short")
+	if same, _ := e.SameValue(hits[0], 10); len(same) != 0 {
+		t.Errorf("SameValue(Short) = %+v", same)
+	}
+}

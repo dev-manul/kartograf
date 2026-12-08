@@ -78,7 +78,9 @@ type outlineIn struct {
 type symbolOut struct {
 	query.SymbolHit
 	Members []query.SymbolHit `json:"members,omitempty"`
-	Source  string            `json:"source,omitempty"`
+	// SameValue lists constants elsewhere set to the same string.
+	SameValue []query.SymbolHit `json:"sameValue,omitempty"`
+	Source    string            `json:"source,omitempty"`
 }
 
 // Claude Code requires tool output schemas to be objects, so list
@@ -171,7 +173,9 @@ func register(s *mcp.Server, q *query.Engine) {
 		Name: "get_symbol",
 		Description: "Get a symbol's declaration details. Args: fqn (full FQN or bare trailing segment " +
 			"like UserService or Foo::bar()), includeSource (bool). Returns location, signature, doc, " +
-			"members (for classes/interfaces/traits/enums) and optionally source code. To read a " +
+			"members (for classes/interfaces/traits/enums) and optionally source code. For a constant set to a string, " +
+			"sameValue lists constants elsewhere holding the same string — the other side of a queue, topic, header or event " +
+			"name shared between services. To read a " +
 			"method/function body before editing it, ONE call with includeSource=true is enough — " +
 			"no extra file reads needed.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in getSymbolIn) (*mcp.CallToolResult, declarationsOut, error) {
@@ -190,6 +194,10 @@ func register(s *mcp.Server, q *query.Engine) {
 			case "class", "interface", "trait", "enum":
 				if members, err := q.Members(h.FQN); err == nil {
 					o.Members = members
+				}
+			case "constant":
+				if same, err := q.SameValue(h, 15); err == nil {
+					o.SameValue = same
 				}
 			}
 			if in.IncludeSource {
