@@ -36,8 +36,11 @@ values) and **GitLab CI** pipelines (jobs and their variables).
   file) and `.Values.*` in templates are references to it, followed
   through `with`, `$x := .Values.a` and `index` with literal keys. A
   manifest (`api/templates/deployment#Deployment`) is the enclosing
-  symbol of what its YAML document reads. YAML outside a chart is not
-  indexed.
+  symbol of what its YAML document reads. A branch read whole
+  (`toYaml .Values.resources`) counts as a heuristic reference to every
+  key under it, and `find_dangling` lists the keys templates read that
+  no values file sets and the keys nothing reads. YAML outside a chart
+  is not indexed.
 - GitLab CI pipelines: `.gitlab-ci.yml` and the files it includes
   with `local:` (globs and nested includes followed). A job or hidden
   template is a class (`web/.gitlab-ci#deploy:api`), `extends` is a
@@ -150,6 +153,7 @@ built once after the load), warm run ~1.5s.
 | `class_hierarchy` | Transitive ancestors and descendants (interface implementations) |
 | `file_outline` | Symbols declared in a file |
 | `explore` | One-shot overview: declaration + source, callers, callees, hierarchy, reference count |
+| `find_dangling` | Under an FQN prefix: names referenced but declared nowhere, and declarations nothing refers to — a chart's values keys (`api#Values.`), environment variables (`env#`) |
 | `impact` | Blast radius: transitive callers by depth + affected test files |
 | `search_code` | Full-text search over file contents: string literals, SQL, config keys |
 | `project_map` | Routes (with HTTP method and path: PHP `Route::`/`#[Route]`, Go net/http, gorilla/mux, chi, gin, echo, Express), commands and SQL strings written in source, without running the app; `pathPrefix` narrows it to one project |

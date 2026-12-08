@@ -190,3 +190,27 @@ func TestWholeBranchRead(t *testing.T) {
 		t.Errorf("References(app.replicaCount) = %+v, %v", refs, err)
 	}
 }
+
+func TestDangling(t *testing.T) {
+	e := valuesEngine(t)
+	got, err := e.Dangling("api#Values.", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Missing) != 1 || got.Missing[0].To != "api#Values.ingress.host" || got.MissingTotal != 1 {
+		t.Errorf("missing = %+v", got.Missing)
+	}
+	unused := map[string]bool{}
+	for _, u := range got.Unused {
+		unused[u.FQN] = true
+	}
+	// app is used through replicaCount, so only its dead key is listed;
+	// resources.* is used through the whole-branch read; of the dead
+	// branch only the top is reported.
+	if len(unused) != 2 || !unused["api#Values.app.legacyFlag"] || !unused["api#Values.old"] {
+		t.Errorf("unused = %v", unused)
+	}
+	if got.UnusedTotal != 2 {
+		t.Errorf("unusedTotal = %d", got.UnusedTotal)
+	}
+}

@@ -230,6 +230,39 @@ func register(s *mcp.Server, q *query.Engine) {
 		}, nil
 	})
 
+	type danglingIn struct {
+		Prefix string `json:"prefix" jsonschema:"FQN prefix to check, e.g. api#Values. for one chart's values, env# for environment variables, web/.gitlab-ci# for a pipeline"`
+		Limit  int    `json:"limit,omitempty" jsonschema:"max rows in each list, default 50, max 500"`
+	}
+	type danglingOut struct {
+		Missing      []query.EdgeHit   `json:"missing"`
+		Unused       []query.SymbolHit `json:"unused"`
+		MissingTotal int               `json:"missingTotal"`
+		UnusedTotal  int               `json:"unusedTotal"`
+		Notice       string            `json:"notice,omitempty"`
+	}
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "find_dangling",
+		Description: "What does not line up under an FQN prefix: names that are referenced but declared nowhere (missing), " +
+			"and declarations nothing refers to (unused). Use it to check a Helm chart (prefix <chart dir>#Values.): keys templates read " +
+			"that no values file sets, and keys set that no template reads. With prefix env# it lists environment variables " +
+			"code reads that no chart sets, and the reverse. A config branch read as a whole counts as a use of every key in it. " +
+			"Args: prefix, limit.",
+	}, func(ctx context.Context, req *mcp.CallToolRequest, in danglingIn) (*mcp.CallToolResult, danglingOut, error) {
+		if strings.TrimSpace(in.Prefix) == "" {
+			return nil, danglingOut{}, fmt.Errorf("prefix is required, e.g. api#Values. or env#")
+		}
+		got, err := q.Dangling(in.Prefix, limit(in.Limit))
+		if err != nil {
+			return nil, danglingOut{}, err
+		}
+		return nil, danglingOut{
+			Missing: got.Missing, Unused: got.Unused, MissingTotal: got.MissingTotal, UnusedTotal: got.UnusedTotal,
+			Notice: "Static view of the index. A missing name may be supplied at deploy time (--set, a secret, a parent chart); " +
+				"a key read under if, with or default is optional by design; an unused one may be read by code or a library the index does not hold. Each missing name is shown at its first reference.",
+		}, nil
+	})
+
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "find_references",
 		Description: "Find all places referencing a symbol (calls, instantiations, type hints, instanceof, " +
