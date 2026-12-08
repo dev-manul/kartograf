@@ -11,7 +11,7 @@ import (
 
 // The fixture is extracted as if it lived at
 // packages/web/src/components/Kitchen.tsx in a workspace where
-// packages/ui-kit is published as @stripcash/ui-kit.
+// packages/ui-kit is published as @acme/ui-kit.
 func extractFixture(t *testing.T) *model.FileIndex {
 	t.Helper()
 	src, err := os.ReadFile("testdata/kitchen_sink.tsx")
@@ -20,7 +20,7 @@ func extractFixture(t *testing.T) *model.FileIndex {
 	}
 	fi, err := New().ExtractFile("packages/web/src/components/Kitchen.tsx", src, lang.ExtractOptions{
 		Modules: map[string]string{
-			"packages/ui-kit": "@stripcash/ui-kit",
+			"packages/ui-kit": "@acme/ui-kit",
 			"packages/web":    "web",
 		},
 	})

@@ -125,7 +125,7 @@ func TestManifest(t *testing.T) {
 		dep + " references " + v + "resources.limits.cpu": true, // through $res
 		dep + " references " + v + "probes.liveness.path": true, // through with
 		dep + " references " + v + "app.time-zone":        true, // index with a literal key
-		svc + " calls app-lib.name()":                  true,
+		svc + " calls app-lib.name()":                     true,
 		svc + " references " + v + "service.enabled":      true,
 		svc + " references " + v + "service.port":         true,
 	} {

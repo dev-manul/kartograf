@@ -1,5 +1,5 @@
 import React from 'react';
-import { Button, Text as UIText } from '@stripcash/ui-kit';
+import { Button, Text as UIText } from '@acme/ui-kit';
 import * as api from './api/client';
 import { helper } from '../utils';
 
