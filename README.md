@@ -38,6 +38,14 @@ values).
   manifest (`api/templates/deployment#Deployment`) is the enclosing
   symbol of what its YAML document reads. YAML outside a chart is not
   indexed.
+- Environment variables join a deployment to the code it configures,
+  across languages: `env#DATABASE_URL` is declared where a chart sets
+  it (an `env:` block of a values file, in either the map or the
+  `{name, value}` form, or a `- name:` entry of a template) and
+  referenced where code reads it — `os.Getenv` and `env:"..."` struct
+  tags in Go, `getenv()` and `$_ENV` in PHP, `process.env` and
+  `import.meta.env` in JS/TS. `find_references` on the variable lists
+  its readers, `get_symbol` the files that set it and to what.
 - The server's instructions tell the agent which tool answers which
   question (declaration, callers, references, impact), so a client
   that loads tool schemas on demand reaches for the graph before grep.

@@ -204,3 +204,27 @@ func TestChartDependencies(t *testing.T) {
 		t.Errorf("imports: %v", got)
 	}
 }
+
+func TestEnvDeclarations(t *testing.T) {
+	// A values file sets variables inside list items, as a map and as
+	// a {name, value} list.
+	vals := symbols(extract(t, "values/production.yaml"))
+	if s := vals["env#MAIL_DSN"]; s.Kind != model.KindConstant || s.Signature != `MAIL_DSN: "smtp://mail"` || s.Range.StartLine != 24 {
+		t.Errorf("env#MAIL_DSN: %+v", s)
+	}
+	if s := vals["env#QUEUE_NAME"]; s.Kind != model.KindConstant || s.Signature != "QUEUE_NAME: mail" {
+		t.Errorf("env#QUEUE_NAME: %+v", s)
+	}
+	if _, ok := vals["env#lowercase"]; ok {
+		t.Error("a lower-case key is not an environment variable")
+	}
+	// A template sets them by name; the container name next to it is
+	// lower case and is not one.
+	job := symbols(extract(t, "templates/job.yaml"))
+	if s := job["env#DATABASE_URL"]; s.Kind != model.KindConstant || s.Range.StartLine != 9 {
+		t.Errorf("env#DATABASE_URL: %+v", s)
+	}
+	if _, ok := job["env#migrate"]; ok {
+		t.Error("container name declared as an environment variable")
+	}
+}

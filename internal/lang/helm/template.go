@@ -8,6 +8,7 @@ import (
 	"text/template/parse"
 
 	"github.com/dev-manul/kartograf/internal/core/model"
+	"github.com/dev-manul/kartograf/internal/lang/envref"
 )
 
 // span is a symbol that encloses a line range of a template file.
@@ -58,6 +59,7 @@ func extractTemplate(fi *model.FileIndex, src, prefix string, skipRefs bool) {
 	}
 	e.scanDefines()
 	e.scanManifests()
+	e.scanEnv()
 	if skipRefs {
 		return
 	}
@@ -273,6 +275,25 @@ func (e *tplExtractor) scanManifests() {
 		open = true
 	}
 	closeDoc(len(lines))
+}
+
+var envItem = regexp.MustCompile(`(?m)^[ \t]*- name:[ \t]*"?([A-Z][A-Z0-9_]*)"?[ \t]*$`)
+
+// scanEnv declares the environment variables a template sets by name.
+// Kubernetes object names are lower case, so an upper-case `- name:`
+// list item is a container env entry.
+func (e *tplExtractor) scanEnv() {
+	for _, m := range envItem.FindAllStringSubmatchIndex(e.src, -1) {
+		name := e.src[m[2]:m[3]]
+		line := e.line(m[2])
+		e.fi.Symbols = append(e.fi.Symbols, model.Symbol{
+			Kind:      model.KindConstant,
+			Name:      name,
+			FQN:       envref.FQN(name),
+			Range:     model.Range{StartLine: line, StartCol: 1, EndLine: line, EndCol: 1},
+			Signature: "- name: " + name,
+		})
+	}
 }
 
 // enclosing returns the symbol a line belongs to: a named template

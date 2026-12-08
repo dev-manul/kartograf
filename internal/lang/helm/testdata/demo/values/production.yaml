@@ -18,3 +18,11 @@ notes: |
   first line
   second line
 last: 1
+workers:
+  - name: mailer
+    env:
+      MAIL_DSN: "smtp://mail"
+      lowercase: ignored
+    extraEnv:
+      - name: QUEUE_NAME
+        value: mail

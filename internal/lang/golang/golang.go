@@ -10,6 +10,7 @@ package golang
 import (
 	"fmt"
 	"path"
+	"regexp"
 	"strings"
 
 	tree_sitter "github.com/tree-sitter/go-tree-sitter"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/dev-manul/kartograf/internal/core/lang"
 	"github.com/dev-manul/kartograf/internal/core/model"
+	"github.com/dev-manul/kartograf/internal/lang/envref"
 )
 
 const langID = "go"
@@ -48,6 +50,13 @@ func (a *Adapter) Parse(src []byte) (*tree_sitter.Tree, error) {
 		return nil, fmt.Errorf("go: parse failed")
 	}
 	return tree, nil
+}
+
+// envReads are the ways Go code names an environment variable: the
+// os calls and the struct tags of the common config loaders.
+var envReads = []*regexp.Regexp{
+	regexp.MustCompile(`\bos\.(?:Getenv|LookupEnv)\(\s*"([A-Za-z_][A-Za-z0-9_]*)"`),
+	regexp.MustCompile("[`\\s](?:env|envconfig):\"([A-Za-z_][A-Za-z0-9_]*)[\",]"),
 }
 
 // packagePath resolves the import path of the package containing the
@@ -99,5 +108,9 @@ func (a *Adapter) ExtractFile(filePath string, src []byte, opts lang.ExtractOpti
 	root := tree.RootNode()
 	e.fi.HasErrors = root.HasError()
 	e.walkFile(root)
+	// After the walk: a read is attributed to the symbol around it.
+	if !opts.SkipRefs {
+		envref.Attach(e.fi, src, envReads)
+	}
 	return e.fi, nil
 }

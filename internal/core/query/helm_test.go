@@ -8,6 +8,7 @@ import (
 	"github.com/dev-manul/kartograf/internal/core/config"
 	"github.com/dev-manul/kartograf/internal/core/indexer"
 	"github.com/dev-manul/kartograf/internal/core/store"
+	"github.com/dev-manul/kartograf/internal/lang/golang"
 	"github.com/dev-manul/kartograf/internal/lang/helm"
 )
 
@@ -84,5 +85,47 @@ spec:
 	refs, err := e.References("api#Values.app.replicaCount", 10, EdgeFilter{})
 	if err != nil || len(refs) != 1 || refs[0].File != "api/templates/deployment.yaml" || !refs[0].Resolved {
 		t.Errorf("References(replicaCount) = %+v, %v", refs, err)
+	}
+}
+
+// An environment variable joins the chart that sets it to the code
+// that reads it, across languages.
+func TestEnvAcrossLanguages(t *testing.T) {
+	helm.Register()
+	golang.Register()
+	root := t.TempDir()
+	for rel, content := range map[string]string{
+		"deploy/api/Chart.yaml":             "apiVersion: v2\nname: api\n",
+		"deploy/api/values/production.yaml": "containers:\n  - name: api\n    env:\n      DATABASE_URL: postgres://db/prod\n",
+		"deploy/api/values/staging.yaml":    "containers:\n  - name: api\n    env:\n      DATABASE_URL: postgres://db/stage\n",
+		"service/go.mod":                    "module service\n",
+		"service/db.go":                     "package service\n\nimport \"os\"\n\nfunc connect() string {\n\treturn os.Getenv(\"DATABASE_URL\")\n}\n",
+	} {
+		p := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s, err := store.Open(filepath.Join(t.TempDir(), "index.db"), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	if _, err := indexer.Run(indexer.Options{Root: root, Store: s, Cfg: config.Default()}); err != nil {
+		t.Fatal(err)
+	}
+	e := New(s, root)
+
+	// Found by its bare name: one declaration per file that sets it.
+	hits, err := e.GetSymbol("DATABASE_URL")
+	if err != nil || len(hits) != 2 || hits[0].FQN != "env#DATABASE_URL" || hits[0].Kind != "constant" {
+		t.Fatalf("GetSymbol(DATABASE_URL) = %+v, %v", hits, err)
+	}
+	refs, err := e.References("env#DATABASE_URL", 10, EdgeFilter{})
+	if err != nil || len(refs) != 1 || refs[0].From != "service.connect()" || refs[0].File != "service/db.go" {
+		t.Errorf("References(env#DATABASE_URL) = %+v, %v", refs, err)
 	}
 }

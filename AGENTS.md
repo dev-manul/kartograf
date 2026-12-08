@@ -41,6 +41,8 @@ that is intentional, add `-tags sqlite_fts5` or use make.
   tree-sitter adapters.
 - `internal/lang/helm` — Helm charts: `text/template/parse` for
   templates, yaml.v3 for values and Chart.yaml.
+- `internal/lang/envref` — environment variable references shared
+  by the code adapters.
 - `internal/enrich` — go/types pass and PHPStan rule scaffolding +
   JSONL import.
 - `internal/mcpserver` — MCP tool definitions.
@@ -99,6 +101,13 @@ that is intentional, add `-tags sqlite_fts5` or use make.
   values reference inside a `define` is `resolved=false` (the context
   is the caller's). `define` ranges come from a hand scan of the
   actions: the parser keeps no end position for them.
+- **Environment variables** have one language-neutral FQN,
+  `env#NAME` (`internal/lang/envref`). Code adapters add `references`
+  edges with `envref.Attach` — a regex scan run *after* the symbol
+  walk, because the edge starts at the symbol around the line. The
+  Helm adapter declares them (constants) from `env:` blocks and
+  upper-case `- name:` items. A new way of reading a variable is one
+  more pattern in the adapter's `envReads`.
 - **Vendor code** is indexed shallow (`SkipRefs`): declarations and
   hierarchy only. Don't emit call edges from vendor files.
 - **Bulk vs incremental writes**: an empty database takes

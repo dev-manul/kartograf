@@ -17,6 +17,7 @@ package ts
 import (
 	"fmt"
 	"path"
+	"regexp"
 	"strings"
 
 	tree_sitter "github.com/tree-sitter/go-tree-sitter"
@@ -25,9 +26,16 @@ import (
 
 	"github.com/dev-manul/kartograf/internal/core/lang"
 	"github.com/dev-manul/kartograf/internal/core/model"
+	"github.com/dev-manul/kartograf/internal/lang/envref"
 )
 
 const langID = "ts"
+
+// envReads are the ways JS/TS code names an environment variable.
+var envReads = []*regexp.Regexp{
+	regexp.MustCompile(`\b(?:process\.env|import\.meta\.env)\.([A-Za-z_][A-Za-z0-9_]*)`),
+	regexp.MustCompile(`\b(?:process\.env|import\.meta\.env)\[\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]\s*\]`),
+}
 
 // Adapter implements lang.Language for the TS/JS family.
 type Adapter struct {
@@ -120,5 +128,9 @@ func (a *Adapter) ExtractFile(filePath string, src []byte, opts lang.ExtractOpti
 	root := tree.RootNode()
 	e.fi.HasErrors = root.HasError()
 	e.walkFile(root)
+	// After the walk: a read is attributed to the symbol around it.
+	if !opts.SkipRefs {
+		envref.Attach(e.fi, src, envReads)
+	}
 	return e.fi, nil
 }

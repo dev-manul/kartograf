@@ -4,15 +4,23 @@ package php
 
 import (
 	"fmt"
+	"regexp"
 
 	tree_sitter "github.com/tree-sitter/go-tree-sitter"
 	tree_sitter_php "github.com/tree-sitter/tree-sitter-php/bindings/go"
 
 	"github.com/dev-manul/kartograf/internal/core/lang"
 	"github.com/dev-manul/kartograf/internal/core/model"
+	"github.com/dev-manul/kartograf/internal/lang/envref"
 )
 
 const langID = "php"
+
+// envReads are the ways PHP code names an environment variable.
+var envReads = []*regexp.Regexp{
+	regexp.MustCompile(`\b(?:getenv|env)\(\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]`),
+	regexp.MustCompile(`\$_ENV\[\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]\s*\]`),
+}
 
 // Adapter implements lang.Language for PHP.
 type Adapter struct {
@@ -60,5 +68,9 @@ func (a *Adapter) ExtractFile(path string, src []byte, opts lang.ExtractOptions)
 	root := tree.RootNode()
 	e.fi.HasErrors = root.HasError()
 	e.walkScope(root, newScope(""))
+	// After the walk: a read is attributed to the symbol around it.
+	if !opts.SkipRefs {
+		envref.Attach(e.fi, src, envReads)
+	}
 	return e.fi, nil
 }
