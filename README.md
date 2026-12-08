@@ -69,6 +69,13 @@ values) and **GitLab CI** pipelines (jobs and their variables).
   `find_references table#users` lists the functions that query the
   table, across services, with reads told from writes. Names that are
   interpolated or built by a query builder or an ORM are not seen.
+- When the agent greps for a name the index holds (`grep`, `rg`,
+  `git grep`, or Claude Code's own search tool), the PostToolUse hook
+  adds where that symbol is declared and which tool answers the rest
+  next to the search result. It never blocks the command and stays
+  silent when the pattern names no indexed symbol. Claude Code and
+  Codex; run `kartograf install hook` / `install codex` again to add it
+  to an existing setup.
 - The server's instructions tell the agent which tool answers which
   question (declaration, callers, references, impact), so a client
   that loads tool schemas on demand reaches for the graph before grep.
@@ -122,9 +129,9 @@ kartograf serve [root]                      # MCP server on stdio (updates the i
 kartograf outline path/to/File.php          # symbols of one file
 kartograf outline --json path/to/File.php   # full FileIndex as JSON
 kartograf install claude|cursor [root]     # register the MCP server for a client
-kartograf install codex [root]              # Codex UserPromptSubmit and Stop hooks
-kartograf install hook [root]               # Claude Code prompt hook: mentions of indexed
-                                            # symbols nudge the agent to query the graph
+kartograf install codex [root]              # Codex hooks: UserPromptSubmit, Stop, PostToolUse
+kartograf install hook [root]               # Claude Code hooks: a symbol named in the prompt,
+                                            # or grepped for, points the agent at the graph
 kartograf self-update                       # update to the latest release
 kartograf stats [root]                      # local tool-call counts and a token estimate
 ```

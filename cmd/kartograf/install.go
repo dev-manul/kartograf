@@ -22,8 +22,8 @@ func newInstallCmd() *cobra.Command {
   cursor — writes/merges <root>/.cursor/mcp.json with type=stdio and
            absolute paths (Cursor does not expand ~), and a
            beforeSubmitPrompt hook that injects the branch handoff
-  codex  — merges UserPromptSubmit and Stop hooks into <root>/.codex/hooks.json
-  hook   — merges UserPromptSubmit and Stop hooks into <root>/.claude/settings.json
+  codex  — merges UserPromptSubmit, Stop and PostToolUse hooks into <root>/.codex/hooks.json
+  hook   — merges UserPromptSubmit, Stop and PostToolUse hooks into <root>/.claude/settings.json
            that inject the current branch's working note and surface
            indexed symbols mentioned in each prompt`,
 		Args: cobra.RangeArgs(1, 2),
@@ -155,21 +155,27 @@ func installCursorHook(exe, root string) error {
 // ensureCommandHook appends a command hook for event unless one is
 // already present. It reports whether it changed the map.
 func ensureCommandHook(hooks map[string]any, event, command string) bool {
+	// "Event:matcher" limits the hook to the tools the matcher names.
+	event, matcher, _ := strings.Cut(event, ":")
 	entries, _ := hooks[event].([]any)
 	for _, e := range entries {
 		if strings.Contains(fmt.Sprint(e), " hook --root ") {
 			return false
 		}
 	}
-	hooks[event] = append(entries, map[string]any{
+	entry := map[string]any{
 		"hooks": []any{map[string]any{"type": "command", "command": command}},
-	})
+	}
+	if matcher != "" {
+		entry["matcher"] = matcher
+	}
+	hooks[event] = append(entries, entry)
 	return true
 }
 
 func installCodex(exe, root string) error {
 	path := filepath.Join(root, ".codex", "hooks.json")
-	wrote, err := mergeCommandHooks(path, exe, root, "UserPromptSubmit", "Stop")
+	wrote, err := mergeCommandHooks(path, exe, root, "UserPromptSubmit", "Stop", "PostToolUse:Bash")
 	if err != nil {
 		return err
 	}
@@ -181,7 +187,7 @@ func installCodex(exe, root string) error {
 
 func installHook(exe, root string) error {
 	path := filepath.Join(root, ".claude", "settings.json")
-	wrote, err := mergeCommandHooks(path, exe, root, "UserPromptSubmit", "Stop")
+	wrote, err := mergeCommandHooks(path, exe, root, "UserPromptSubmit", "Stop", "PostToolUse:Bash|Grep")
 	if err != nil {
 		return err
 	}

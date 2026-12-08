@@ -69,6 +69,13 @@ AI-агентам через MCP. Парсинг — tree-sitter, ядро яз�
   обращаются к таблице, по всем сервисам, с разделением чтений и
   записей. Имена, подставленные интерполяцией либо собранные
   query builder'ом или ORM, не видны.
+- Когда агент грепает имя, которое есть в индексе (`grep`, `rg`,
+  `git grep` или встроенный поиск Claude Code), хук PostToolUse
+  добавляет рядом с результатом поиска, где объявлен символ и какой
+  инструмент ответит на остальное. Команду он не блокирует и молчит,
+  если шаблон не называет проиндексированный символ. Работает в
+  Claude Code и Codex; чтобы добавить его в существующую установку,
+  повторите `kartograf install hook` / `install codex`.
 - Инструкции сервера говорят агенту, какой инструмент отвечает на
   какой вопрос (декларация, вызывающие, ссылки, impact), поэтому
   клиент, который подгружает схемы инструментов по требованию, идёт в
@@ -124,9 +131,9 @@ kartograf serve [root]                      # MCP-сервер на stdio (са�
 kartograf outline path/to/File.php          # символы файла
 kartograf outline --json path/to/File.php   # полный FileIndex в JSON
 kartograf install claude|cursor [root]     # зарегистрировать MCP-сервер у клиента
-kartograf install codex [root]              # хуки Codex: UserPromptSubmit и Stop
-kartograf install hook [root]               # хук Claude Code: упоминание символа в промпте
-                                            # подсказывает агенту сходить в граф
+kartograf install codex [root]              # хуки Codex: UserPromptSubmit, Stop, PostToolUse
+kartograf install hook [root]               # хуки Claude Code: символ, названный в промпте
+                                            # или в grep, направляет агента в граф
 kartograf self-update                       # обновиться до последнего релиза
 kartograf stats [root]                      # локальный счёт вызовов и оценка токенов
 ```
