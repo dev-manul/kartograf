@@ -28,9 +28,9 @@ jobs:
     strategy:
       matrix:
         include:
-          - os: macos-14 # Apple Silicon, native
+          - os: macos-latest # Apple Silicon, native
             artifact: kartograf-darwin-arm64
-          - os: macos-14 # Intel via cross-compile: Apple clang targets
+          - os: macos-latest # Intel via cross-compile: Apple clang targets
             # x86_64 from arm64 out of the box, and macos-13 Intel
             # runners are deprecated/scarce (jobs hang in queue).
             artifact: kartograf-darwin-amd64
