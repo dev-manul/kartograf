@@ -782,12 +782,27 @@ type ImpactLevel struct {
 // to_fqn matches only; hierarchy-widened calls are not followed, so
 // treat the result as a lower bound.
 func (e *Engine) Impact(fqn string, maxDepth, perLevel int) (levels []ImpactLevel, testFiles []string, truncated bool, err error) {
-	seen := map[string]bool{fqn: true}
+	return e.ImpactOf([]string{fqn}, maxDepth, perLevel)
+}
+
+// ImpactOf is Impact for a set of changed symbols at once: callers
+// that are themselves in the set are not reported, and a caller shared
+// by several of them appears once, at its nearest distance.
+func (e *Engine) ImpactOf(fqns []string, maxDepth, perLevel int) (levels []ImpactLevel, testFiles []string, truncated bool, err error) {
+	seen := map[string]bool{}
 	testSeen := map[string]bool{}
-	frontier := []string{fqn}
-	if aliases, err := e.aliasesOf(fqn); err != nil {
-		return nil, nil, false, err
-	} else {
+	var frontier []string
+	for _, fqn := range fqns {
+		if !seen[fqn] {
+			seen[fqn] = true
+			frontier = append(frontier, fqn)
+		}
+	}
+	for _, fqn := range fqns {
+		aliases, err := e.aliasesOf(fqn)
+		if err != nil {
+			return nil, nil, false, err
+		}
 		for a := range aliases {
 			if !seen[a] {
 				seen[a] = true
@@ -892,6 +907,57 @@ func (e *Engine) TestFilesReferencing(fqns []string, limit int) ([]string, error
 		out = append(out, f)
 	}
 	return out, rows.Err()
+}
+
+// LineSpan is an inclusive line range of a file.
+type LineSpan struct {
+	Start, End int
+}
+
+// SymbolsTouched returns the symbols of a file that the given line
+// ranges fall in: for each range the innermost symbols overlapping it
+// (a method rather than its class). A range outside every symbol —
+// imports, top-level statements — yields nothing.
+func (e *Engine) SymbolsTouched(path string, spans []LineSpan) ([]SymbolHit, error) {
+	syms, err := e.FileOutline(path)
+	if err != nil || len(syms) == 0 {
+		return nil, err
+	}
+	picked := map[int]bool{}
+	for _, sp := range spans {
+		var over []int
+		for i, s := range syms {
+			end := max(s.EndLine, s.Line)
+			if s.Line <= sp.End && end >= sp.Start {
+				over = append(over, i)
+			}
+		}
+		// Keep a symbol unless another overlapping one sits inside it.
+		for _, i := range over {
+			inner := false
+			for _, j := range over {
+				if i == j {
+					continue
+				}
+				a, b := syms[i], syms[j]
+				aEnd, bEnd := max(a.EndLine, a.Line), max(b.EndLine, b.Line)
+				if b.Line >= a.Line && bEnd <= aEnd && (bEnd-b.Line) < (aEnd-a.Line) {
+					inner = true
+					break
+				}
+			}
+			if !inner {
+				picked[i] = true
+			}
+		}
+	}
+	var out []SymbolHit
+	for i, s := range syms {
+		if picked[i] {
+			out = append(out, s)
+		}
+	}
+	return out, nil
 }
 
 // FileOutline lists all symbols declared in a file.

@@ -2,6 +2,8 @@ package taskctx
 
 import (
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -38,6 +40,84 @@ func ChangedFiles(root, branch string) (base string, files []string, err error) 
 		}
 	}
 	return base, files, nil
+}
+
+// LineRange is an inclusive range of lines in the branch's version of
+// a file.
+type LineRange struct {
+	Start, End int
+}
+
+var hunkHeader = regexp.MustCompile(`^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@`)
+
+// ChangedLines lists, per file, the line ranges this branch changed
+// relative to the default branch, in the branch's line numbers; for
+// the checked-out branch uncommitted edits are included. A pure
+// deletion is reported as the line it was removed before, so the
+// symbol around it still counts as touched. Deleted files are left
+// out: nothing of them remains to look up.
+func ChangedLines(root, branch string) (base string, lines map[string][]LineRange, err error) {
+	cur, err := CurrentBranch(root)
+	if err != nil {
+		return "", nil, err
+	}
+	if branch == "" {
+		branch = cur
+	}
+	base, err = defaultBase(root)
+	if err != nil {
+		return "", nil, err
+	}
+	tip := branch
+	if branch == cur || strings.HasPrefix(branch, "HEAD@") {
+		tip = "HEAD"
+	}
+	args := []string{"diff", "--unified=0", "--no-color", "--no-ext-diff", "--relative", "--no-prefix"}
+	if tip == "HEAD" {
+		// The checked-out branch: compare the working tree, so edits
+		// not committed yet count too.
+		fork, err := git(root, "merge-base", base, "HEAD")
+		if err != nil {
+			return base, nil, err
+		}
+		args = append(args, fork)
+	} else {
+		args = append(args, base+"..."+tip)
+	}
+	out, err := git(root, args...)
+	if err != nil {
+		return base, nil, err
+	}
+	lines = map[string][]LineRange{}
+	file := ""
+	for _, line := range strings.Split(out, "\n") {
+		switch {
+		case strings.HasPrefix(line, "+++ "):
+			file = strings.TrimSpace(strings.TrimPrefix(line, "+++ "))
+			if file == "/dev/null" {
+				file = ""
+			}
+		case strings.HasPrefix(line, "@@ ") && file != "":
+			m := hunkHeader.FindStringSubmatch(line)
+			if m == nil {
+				continue
+			}
+			start, _ := strconv.Atoi(m[1])
+			count := 1
+			if m[2] != "" {
+				count, _ = strconv.Atoi(m[2])
+			}
+			end := start + count - 1
+			if count == 0 {
+				end = start + 1 // deletion between start and start+1
+			}
+			if start < 1 {
+				start = 1
+			}
+			lines[file] = append(lines[file], LineRange{Start: start, End: end})
+		}
+	}
+	return base, lines, nil
 }
 
 func defaultBase(root string) (string, error) {

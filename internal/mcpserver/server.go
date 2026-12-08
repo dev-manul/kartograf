@@ -22,7 +22,7 @@ const graphInstructions = "This server holds an index of the project's symbols a
 	"Ask it before searching files by text. " +
 	"Where something is declared: get_symbol with the name (a short name works), or search_symbols for a fuzzy match. " +
 	"How it works: explore. Who calls it: get_callers. Every place that uses it: find_references. What it calls: get_callees. " +
-	"What a change would break: impact. Subclasses and implementations: class_hierarchy. What a file declares: file_outline. " +
+	"What a change would break: impact, or branch_impact for the whole diff of a branch. Subclasses and implementations: class_hierarchy. What a file declares: file_outline. " +
 	"Strings, config keys and anything that is not a symbol: search_code. Routes, commands and SQL: project_map. " +
 	"Helm charts are indexed too: named templates, values keys and the manifests that read them. " +
 	"So are GitLab CI pipelines: a job is a class whose members are its variables, and class_hierarchy on a template lists the jobs that extend it. " +

@@ -330,6 +330,45 @@ func TestChangedFiles(t *testing.T) {
 	}
 }
 
+func TestChangedLines(t *testing.T) {
+	root := initRepo(t)
+	writeFile(t, root, "a.go", "package a\n\nfunc A() {\n\treturn\n}\n\nfunc B() {\n\treturn\n}\n")
+	writeFile(t, root, "gone.go", "package a\n")
+	runGit(t, root, "add", ".")
+	runGit(t, root, "commit", "-m", "add a")
+	runGit(t, root, "checkout", "-b", "feature/pay")
+	// Line 4 replaced by two lines (committed), line 8 of the old file
+	// deleted (left uncommitted), one file removed.
+	writeFile(t, root, "a.go", "package a\n\nfunc A() {\n\tx := 1\n\t_ = x\n}\n\nfunc B() {\n\treturn\n}\n")
+	runGit(t, root, "rm", "-q", "gone.go")
+	runGit(t, root, "add", ".")
+	runGit(t, root, "commit", "-m", "change A")
+	writeFile(t, root, "a.go", "package a\n\nfunc A() {\n\tx := 1\n\t_ = x\n}\n\nfunc B() {\n}\n")
+
+	base, lines, err := ChangedLines(root, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if base != "main" || len(lines) != 1 {
+		t.Fatalf("base = %q, lines = %v", base, lines)
+	}
+	got := lines["a.go"]
+	if len(got) != 2 || got[0] != (LineRange{4, 5}) || got[1] != (LineRange{8, 9}) {
+		t.Fatalf("a.go = %v", got)
+	}
+
+	// Another branch is read from its commits only.
+	runGit(t, root, "stash", "-q")
+	runGit(t, root, "checkout", "-q", "main")
+	_, lines, err = ChangedLines(root, "feature/pay")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := lines["a.go"]; len(got) != 1 || got[0] != (LineRange{4, 5}) {
+		t.Fatalf("from main: a.go = %v", got)
+	}
+}
+
 func TestHandoffNudge(t *testing.T) {
 	root := initRepo(t)
 	if HandoffNudge(root, "sess", false) != "" {

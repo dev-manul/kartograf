@@ -162,6 +162,7 @@ built once after the load), warm run ~1.5s.
 | `list_task_contexts` | Other branches that have a handoff |
 | `find_task` | Branches whose names match a task id, including nested repositories |
 | `branch_changes` | Files and symbols a branch changed since the default branch, for work that has no handoff |
+| `branch_impact` | What a branch can break: the symbols its diff touches (by changed lines; uncommitted edits included for the checked-out branch), their callers outside the change by distance, and affected tests |
 
 Edges with `resolved=false` are heuristic (calls via `parent::`,
 inferred receiver types, global function fallback); exact edges follow

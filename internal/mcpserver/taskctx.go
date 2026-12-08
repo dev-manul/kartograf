@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -135,10 +136,7 @@ func registerTaskContext(s *mcp.Server, q *query.Engine, root string) {
 		for _, f := range files {
 			entry := branchFile{File: f, Symbols: []query.SymbolHit{}}
 			if q != nil {
-				lookup := f
-				if in.Repo != "" {
-					lookup = strings.Trim(filepath.ToSlash(in.Repo), "/") + "/" + f
-				}
+				lookup := indexPath(root, dir, f)
 				if hits, err := q.FileOutline(lookup); err == nil && len(hits) > 0 {
 					if len(hits) > perFile {
 						hits = hits[:perFile]
@@ -149,6 +147,108 @@ func registerTaskContext(s *mcp.Server, q *query.Engine, root string) {
 			}
 			out.Files = append(out.Files, entry)
 		}
+		return nil, out, nil
+	})
+
+	type branchImpactIn struct {
+		Repo     string `json:"repo,omitempty" jsonschema:"repository the branch lives in: the directory you are working in (a path inside it also works). Omit when the project root is itself the repository"`
+		Branch   string `json:"branch,omitempty" jsonschema:"git branch; omit for the checked-out branch, whose uncommitted edits are then included"`
+		Depth    int    `json:"depth,omitempty" jsonschema:"how many caller levels to walk, default 2, max 5"`
+		PerLevel int    `json:"perLevel,omitempty" jsonschema:"max callers reported per level, default 25"`
+	}
+	type branchImpactOut struct {
+		Branch        string              `json:"branch"`
+		Base          string              `json:"base"`
+		Changed       []query.SymbolHit   `json:"changed"`
+		Levels        []query.ImpactLevel `json:"levels"`
+		AffectedTests []string            `json:"affectedTests"`
+		Unindexed     []string            `json:"unindexed,omitempty"`
+		Truncated     bool                `json:"truncated"`
+	}
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "branch_impact",
+		Description: "What a branch can break, in one call: the symbols its diff against the default branch touches (by changed lines, not whole files), " +
+			"their callers outside the change grouped by distance, and the test files that reach them. " +
+			"Use it to review a branch or merge request, or before pushing. branch defaults to the checked-out one and then includes uncommitted edits. " +
+			"Lower bound: only exactly-resolved call edges are followed. unindexed lists changed files the index does not hold.",
+	}, func(ctx context.Context, req *mcp.CallToolRequest, in branchImpactIn) (*mcp.CallToolResult, branchImpactOut, error) {
+		out := branchImpactOut{Changed: []query.SymbolHit{}, Levels: []query.ImpactLevel{}, AffectedTests: []string{}}
+		if q == nil {
+			return nil, out, fmt.Errorf("branch_impact needs the index")
+		}
+		dir, err := taskctx.Repo(root, in.Repo)
+		if err != nil {
+			return nil, out, err
+		}
+		base, lines, err := taskctx.ChangedLines(dir, in.Branch)
+		if err != nil {
+			return nil, out, err
+		}
+		out.Base = base
+		out.Branch = in.Branch
+		if out.Branch == "" {
+			out.Branch, _ = taskctx.CurrentBranch(dir)
+		}
+		files := make([]string, 0, len(lines))
+		for f := range lines {
+			files = append(files, f)
+		}
+		sort.Strings(files)
+		const maxChanged = 80
+		var seeds []string
+		for _, f := range files {
+			spans := make([]query.LineSpan, len(lines[f]))
+			for i, r := range lines[f] {
+				spans[i] = query.LineSpan{Start: r.Start, End: r.End}
+			}
+			hits, err := q.SymbolsTouched(indexPath(root, dir, f), spans)
+			if err != nil {
+				return nil, out, err
+			}
+			if len(hits) == 0 {
+				if known, _ := q.FileOutline(indexPath(root, dir, f)); len(known) == 0 && len(out.Unindexed) < 20 {
+					out.Unindexed = append(out.Unindexed, f)
+				}
+				continue
+			}
+			for _, h := range hits {
+				seeds = append(seeds, h.FQN)
+				if len(out.Changed) >= maxChanged {
+					out.Truncated = true
+					continue
+				}
+				h.Signature, h.Doc = "", ""
+				out.Changed = append(out.Changed, h)
+			}
+		}
+		if len(seeds) == 0 {
+			return nil, out, nil
+		}
+		depth := in.Depth
+		if depth <= 0 || depth > 5 {
+			depth = 2
+		}
+		perLevel := in.PerLevel
+		if perLevel <= 0 || perLevel > 200 {
+			perLevel = 25
+		}
+		levels, tests, truncated, err := q.ImpactOf(seeds, depth, perLevel)
+		if err != nil {
+			return nil, out, err
+		}
+		if len(tests) == 0 {
+			// Same fallback as impact: tests rarely hold exact call edges.
+			if refs, err := q.TestFilesReferencing(seeds, 20); err == nil {
+				tests = refs
+			}
+		}
+		if levels != nil {
+			out.Levels = levels
+		}
+		if tests != nil {
+			out.AffectedTests = tests
+		}
+		out.Truncated = out.Truncated || truncated
 		return nil, out, nil
 	})
 
@@ -221,4 +321,14 @@ func formatUpdated(t time.Time) string {
 		return ""
 	}
 	return t.UTC().Format(time.RFC3339)
+}
+
+// indexPath turns a path relative to a repository into the path the
+// index knows it by, relative to the project root.
+func indexPath(root, repoDir, file string) string {
+	rel, err := filepath.Rel(root, repoDir)
+	if err != nil || rel == "." || strings.HasPrefix(rel, "..") {
+		return file
+	}
+	return filepath.ToSlash(rel) + "/" + file
 }
