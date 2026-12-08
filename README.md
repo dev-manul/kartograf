@@ -60,6 +60,15 @@ values) and **GitLab CI** pipelines (jobs and their variables).
   configs, where the reader is the config key (`svc/config#nats.Addr`).
   `find_references` on the variable lists its readers, `get_symbol`
   the files that set it and to what.
+- Database tables are symbols too: `table#users` (or
+  `table#stats.clicks` when the statement qualifies the name) for every
+  table an SQL statement in PHP, Go, JS/TS source or a `.sql` file
+  names literally. A `SELECT ... FROM/JOIN` is a `references` edge, an
+  `INSERT`/`UPDATE`/`DELETE`/`ALTER`/`TRUNCATE TABLE`/`DROP` is a
+  `writes` edge, and `CREATE TABLE` declares the table — so
+  `find_references table#users` lists the functions that query the
+  table, across services, with reads told from writes. Names that are
+  interpolated or built by a query builder or an ORM are not seen.
 - The server's instructions tell the agent which tool answers which
   question (declaration, callers, references, impact), so a client
   that loads tool schemas on demand reaches for the graph before grep.
@@ -339,6 +348,8 @@ indexed bypassing gitignore and flagged as vendor.
   yaml.v3, no tree-sitter).
 - `internal/lang/gitlabci` — GitLab CI adapter (yaml.v3).
 - `internal/lang/toml` — TOML config keys, read line by line.
+- `internal/lang/sqlref`, `internal/lang/sql` — tables named by SQL in
+  source strings and in `.sql` files.
 - `internal/enrich` — go/types and PHPStan enrichment.
 - `internal/mcpserver` — MCP tools over the query engine.
 - `internal/taskctx` — per-branch working notes, outside the index.

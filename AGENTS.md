@@ -43,6 +43,9 @@ that is intentional, add `-tags sqlite_fts5` or use make.
   templates, yaml.v3 for values and Chart.yaml.
 - `internal/lang/gitlabci` — GitLab CI: jobs, `extends`, variables.
 - `internal/lang/toml` — TOML config keys and `${VAR}` substitutions.
+- `internal/lang/sqlref` — tables named by SQL in source strings
+  (`table#NAME`), shared by the code adapters; `internal/lang/sql`
+  runs the same scan over `.sql` files.
 - `internal/lang/envref` — environment variable references shared
   by the code adapters.
 - `internal/enrich` — go/types pass and PHPStan rule scaffolding +
@@ -123,6 +126,14 @@ that is intentional, add `-tags sqlite_fts5` or use make.
   more pattern in the adapter's `envReads`. TOML configs are scanned
   line by line and never parsed: `Key = ${VAR:-[...]}` is not valid
   TOML until the variable is expanded.
+- **Database tables** have one language-neutral FQN, `table#NAME`
+  (`internal/lang/sqlref`): reads are `references` edges, writes are
+  `writes` edges, `CREATE TABLE` declares. It is a regex scan of the
+  whole file run after the symbol walk, like `envref`, and every rule
+  in it exists because real code matched without it (ES imports, Go's
+  `select {`, `EXTRACT(x FROM y)`, `:from` placeholders, CTE names,
+  prose in comments and log messages) — each has a line in
+  `TestLookAlikes`; add one before loosening anything.
 - **Vendor code** is indexed shallow (`SkipRefs`): declarations and
   hierarchy only. Don't emit call edges from vendor files.
 - **Bulk vs incremental writes**: an empty database takes

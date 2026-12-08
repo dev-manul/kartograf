@@ -30,6 +30,7 @@ const (
 	EdgeInstantiates   EdgeKind = "instantiates"    // new X
 	EdgeReferencesType EdgeKind = "references_type" // type hints, instanceof, ::class, attributes, catch
 	EdgeReferences     EdgeKind = "references"      // constant / static property access
+	EdgeWrites         EdgeKind = "writes"          // a statement that changes the target (SQL INSERT/UPDATE/DELETE on a table)
 	EdgeReexports      EdgeKind = "reexports"       // barrel file re-exports another module's name
 )
 

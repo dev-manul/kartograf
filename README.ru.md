@@ -59,6 +59,16 @@ AI-агентам через MCP. Парсинг — tree-sitter, ядро яз�
   ключ конфига (`svc/config#nats.Addr`). `find_references` по
   переменной перечисляет читателей, `get_symbol` — файлы, которые её
   задают, и значения.
+- Таблицы БД — тоже символы: `table#users` (или `table#stats.clicks`,
+  если имя в запросе квалифицировано) для каждой таблицы, которую
+  SQL-запрос в коде PHP, Go, JS/TS или в `.sql`-файле называет
+  литерально. `SELECT ... FROM/JOIN` — ребро `references`,
+  `INSERT`/`UPDATE`/`DELETE`/`ALTER`/`TRUNCATE TABLE`/`DROP` — ребро
+  `writes`, а `CREATE TABLE` объявляет таблицу. Поэтому
+  `find_references table#users` перечисляет функции, которые
+  обращаются к таблице, по всем сервисам, с разделением чтений и
+  записей. Имена, подставленные интерполяцией либо собранные
+  query builder'ом или ORM, не видны.
 - Инструкции сервера говорят агенту, какой инструмент отвечает на
   какой вопрос (декларация, вызывающие, ссылки, impact), поэтому
   клиент, который подгружает схемы инструментов по требованию, идёт в
@@ -342,6 +352,8 @@ stats:
   yaml.v3, без tree-sitter).
 - `internal/lang/gitlabci` — адаптер GitLab CI (yaml.v3).
 - `internal/lang/toml` — ключи TOML-конфигов, построчное чтение.
+- `internal/lang/sqlref`, `internal/lang/sql` — таблицы, названные
+  в SQL-строках кода и в `.sql`-файлах.
 - `internal/enrich` — обогащение go/types и PHPStan.
 - `internal/mcpserver` — MCP-тулзы поверх query-движка.
 - `internal/taskctx` — рабочие заметки по веткам, вне индекса.

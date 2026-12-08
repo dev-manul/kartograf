@@ -27,6 +27,7 @@ const graphInstructions = "This server holds an index of the project's symbols a
 	"Helm charts are indexed too: named templates, values keys and the manifests that read them. " +
 	"So are GitLab CI pipelines: a job is a class whose members are its variables, and class_hierarchy on a template lists the jobs that extend it. " +
 	"An environment variable is the symbol env#NAME: get_symbol shows where a chart sets it, find_references the code and config keys that read it. " +
+	"A database table is table#name: find_references lists the functions whose SQL reads or writes it. " +
 	"Fall back to grep only for files the index does not hold."
 
 // New builds the MCP server with all kartograf tools registered.

@@ -51,7 +51,7 @@ func Attach(fi *model.FileIndex, src []byte, patterns []*regexp.Regexp) {
 			}
 			seen[key{name, line}] = true
 			fi.Refs = append(fi.Refs, model.Ref{
-				From:     enclosing(fi.Symbols, line),
+				From:     Enclosing(fi.Symbols, line),
 				Kind:     model.EdgeReferences,
 				To:       FQN(name),
 				Resolved: true,
@@ -61,9 +61,9 @@ func Attach(fi *model.FileIndex, src []byte, patterns []*regexp.Regexp) {
 	}
 }
 
-// enclosing returns the FQN of the narrowest callable around line, or
+// Enclosing returns the FQN of the narrowest callable around line, or
 // of the narrowest declaration of any kind when no callable holds it.
-func enclosing(symbols []model.Symbol, line int) string {
+func Enclosing(symbols []model.Symbol, line int) string {
 	best, bestSpan, bestCallable := "", 0, false
 	for _, s := range symbols {
 		if line < s.Range.StartLine || line > s.Range.EndLine {

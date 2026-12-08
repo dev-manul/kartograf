@@ -12,6 +12,7 @@ import (
 	"github.com/dev-manul/kartograf/internal/lang/golang"
 	"github.com/dev-manul/kartograf/internal/lang/helm"
 	"github.com/dev-manul/kartograf/internal/lang/php"
+	"github.com/dev-manul/kartograf/internal/lang/sql"
 	"github.com/dev-manul/kartograf/internal/lang/toml"
 	"github.com/dev-manul/kartograf/internal/lang/ts"
 )
@@ -25,6 +26,7 @@ func main() {
 	helm.Register()
 	gitlabci.Register()
 	toml.Register()
+	sql.Register()
 
 	root := &cobra.Command{
 		Use:           "kartograf",

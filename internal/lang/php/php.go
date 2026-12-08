@@ -12,6 +12,7 @@ import (
 	"github.com/dev-manul/kartograf/internal/core/lang"
 	"github.com/dev-manul/kartograf/internal/core/model"
 	"github.com/dev-manul/kartograf/internal/lang/envref"
+	"github.com/dev-manul/kartograf/internal/lang/sqlref"
 )
 
 const langID = "php"
@@ -71,6 +72,7 @@ func (a *Adapter) ExtractFile(path string, src []byte, opts lang.ExtractOptions)
 	// After the walk: a read is attributed to the symbol around it.
 	if !opts.SkipRefs {
 		envref.Attach(e.fi, src, envReads)
+		sqlref.Attach(e.fi, src)
 	}
 	return e.fi, nil
 }
