@@ -14,6 +14,19 @@ import (
 
 const defaultLimit = 50
 
+// graphInstructions tell the agent when the index beats a text search.
+// Clients that defer tool schemas show the model only tool names until
+// it asks for one, so without this it falls back to grep for questions
+// the graph answers in one call.
+const graphInstructions = "This server holds an index of the project's symbols and call graph (every repository under the root). " +
+	"Ask it before searching files by text. " +
+	"Where something is declared: get_symbol with the name (a short name works), or search_symbols for a fuzzy match. " +
+	"How it works: explore. Who calls it: get_callers. Every place that uses it: find_references. What it calls: get_callees. " +
+	"What a change would break: impact. Subclasses and implementations: class_hierarchy. What a file declares: file_outline. " +
+	"Strings, config keys and anything that is not a symbol: search_code. Routes, commands and SQL: project_map. " +
+	"Helm charts are indexed too: named templates, values keys and the manifests that read them. " +
+	"Fall back to grep only for files the index does not hold."
+
 // New builds the MCP server with all kartograf tools registered.
 // root is the project directory task-context notes are stored for.
 func New(q *query.Engine, root, version string) *mcp.Server {
@@ -21,7 +34,7 @@ func New(q *query.Engine, root, version string) *mcp.Server {
 		Name:    "kartograf",
 		Title:   "Kartograf code map",
 		Version: version,
-	}, &mcp.ServerOptions{Instructions: taskContextInstructions})
+	}, &mcp.ServerOptions{Instructions: graphInstructions + "\n\n" + taskContextInstructions})
 	register(s, q)
 	registerTaskContext(s, q, root)
 	return s

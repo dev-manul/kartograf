@@ -38,6 +38,9 @@ values).
   manifest (`api/templates/deployment#Deployment`) is the enclosing
   symbol of what its YAML document reads. YAML outside a chart is not
   indexed.
+- The server's instructions tell the agent which tool answers which
+  question (declaration, callers, references, impact), so a client
+  that loads tool schemas on demand reaches for the graph before grep.
 - Incremental indexing into SQLite + FTS5: stat fast path
   (mtime+size), sha256 as the source of truth, so branch switches
   reindex only real diffs. Vendor code is indexed shallow
