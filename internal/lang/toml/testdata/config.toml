@@ -1,0 +1,15 @@
+# Service configuration; variables are expanded at start.
+Environment = "${APP_ENV:-local}"
+RateLimit = ${RATE_LIMIT:-200}
+
+[nats]
+Addr = ${NATS_SERVERS:-['nats://nats:4222']}
+Username = "${NATS_USERNAME}"
+Subjects = [
+  "events.${APP_ENV}.clicks",
+  "events.static",
+]
+
+[[storage.buckets]]
+name = "static"
+"quoted.key" = 1

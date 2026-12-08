@@ -53,8 +53,10 @@ values) and **GitLab CI** pipelines (jobs and their variables).
   `{name, value}` form, or a `- name:` entry of a template) and
   referenced where code reads it — `os.Getenv` and `env:"..."` struct
   tags in Go, `getenv()` and `$_ENV` in PHP, `process.env` and
-  `import.meta.env` in JS/TS. `find_references` on the variable lists
-  its readers, `get_symbol` the files that set it and to what.
+  `import.meta.env` in JS/TS, and `${NAME}` substitutions in TOML
+  configs, where the reader is the config key (`svc/config#nats.Addr`).
+  `find_references` on the variable lists its readers, `get_symbol`
+  the files that set it and to what.
 - The server's instructions tell the agent which tool answers which
   question (declaration, callers, references, impact), so a client
   that loads tool schemas on demand reaches for the graph before grep.
@@ -331,6 +333,7 @@ indexed bypassing gitignore and flagged as vendor.
 - `internal/lang/helm` — Helm chart adapter (text/template parser and
   yaml.v3, no tree-sitter).
 - `internal/lang/gitlabci` — GitLab CI adapter (yaml.v3).
+- `internal/lang/toml` — TOML config keys, read line by line.
 - `internal/enrich` — go/types and PHPStan enrichment.
 - `internal/mcpserver` — MCP tools over the query engine.
 - `internal/taskctx` — per-branch working notes, outside the index.

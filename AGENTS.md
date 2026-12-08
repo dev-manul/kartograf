@@ -42,6 +42,7 @@ that is intentional, add `-tags sqlite_fts5` or use make.
 - `internal/lang/helm` — Helm charts: `text/template/parse` for
   templates, yaml.v3 for values and Chart.yaml.
 - `internal/lang/gitlabci` — GitLab CI: jobs, `extends`, variables.
+- `internal/lang/toml` — TOML config keys and `${VAR}` substitutions.
 - `internal/lang/envref` — environment variable references shared
   by the code adapters.
 - `internal/enrich` — go/types pass and PHPStan rule scaffolding +
@@ -119,7 +120,9 @@ that is intentional, add `-tags sqlite_fts5` or use make.
   walk, because the edge starts at the symbol around the line. The
   Helm adapter declares them (constants) from `env:` blocks and
   upper-case `- name:` items. A new way of reading a variable is one
-  more pattern in the adapter's `envReads`.
+  more pattern in the adapter's `envReads`. TOML configs are scanned
+  line by line and never parsed: `Key = ${VAR:-[...]}` is not valid
+  TOML until the variable is expanded.
 - **Vendor code** is indexed shallow (`SkipRefs`): declarations and
   hierarchy only. Don't emit call edges from vendor files.
 - **Bulk vs incremental writes**: an empty database takes

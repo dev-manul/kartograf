@@ -51,8 +51,10 @@ AI-агентам через MCP. Парсинг — tree-sitter, ядро яз�
   `{name, value}` — либо элемент `- name:` в шаблоне), а ссылка на
   неё — там, где код её читает: `os.Getenv` и теги `env:"..."` в Go,
   `getenv()` и `$_ENV` в PHP, `process.env` и `import.meta.env` в
-  JS/TS. `find_references` по переменной перечисляет читателей,
-  `get_symbol` — файлы, которые её задают, и значения.
+  JS/TS, а также подстановки `${NAME}` в TOML-конфигах, где читатель —
+  ключ конфига (`svc/config#nats.Addr`). `find_references` по
+  переменной перечисляет читателей, `get_symbol` — файлы, которые её
+  задают, и значения.
 - Инструкции сервера говорят агенту, какой инструмент отвечает на
   какой вопрос (декларация, вызывающие, ссылки, impact), поэтому
   клиент, который подгружает схемы инструментов по требованию, идёт в
@@ -333,6 +335,7 @@ stats:
 - `internal/lang/helm` — адаптер чартов Helm (парсер text/template и
   yaml.v3, без tree-sitter).
 - `internal/lang/gitlabci` — адаптер GitLab CI (yaml.v3).
+- `internal/lang/toml` — ключи TOML-конфигов, построчное чтение.
 - `internal/enrich` — обогащение go/types и PHPStan.
 - `internal/mcpserver` — MCP-тулзы поверх query-движка.
 - `internal/taskctx` — рабочие заметки по веткам, вне индекса.
