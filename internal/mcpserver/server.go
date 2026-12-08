@@ -201,10 +201,11 @@ func register(s *mcp.Server, q *query.Engine) {
 	})
 
 	type projectMapIn struct {
-		Limit int `json:"limit,omitempty" jsonschema:"max rows in each of routes, commands and sql, default 30"`
+		Limit      int    `json:"limit,omitempty" jsonschema:"max rows in each of routes, commands and sql, default 30, max 200"`
+		PathPrefix string `json:"pathPrefix,omitempty" jsonschema:"only files under this root-relative path prefix, e.g. api/ — one project of a multi-project root"`
 	}
 	type projectMapOut struct {
-		Routes   []query.CodeMatch `json:"routes"`
+		Routes   []query.Route     `json:"routes"`
 		Commands []query.CodeMatch `json:"commands"`
 		SQL      []query.CodeMatch `json:"sql"`
 		Notice   string            `json:"notice,omitempty"`
@@ -212,16 +213,19 @@ func register(s *mcp.Server, q *query.Engine) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "project_map",
 		Description: "Text scan of routes, console commands and SQL strings written in source. " +
-			"Use this for questions about where a feature lives when PHP is not available to run the app. " +
+			"Routes carry the HTTP method and path when the line spells them out: PHP Route:: and #[Route], " +
+			"Go net/http, gorilla/mux, chi, gin and echo, Express. " +
+			"Use this to find which handler serves a URL or what a service exposes, without running it. " +
+			"Args: limit (per list), pathPrefix (one project of a multi-project root). " +
 			"Routes and commands assembled only at runtime are absent. Each list is capped.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in projectMapIn) (*mcp.CallToolResult, projectMapOut, error) {
-		got, err := q.ProjectMap(in.Limit)
+		got, err := q.ProjectMap(in.Limit, in.PathPrefix)
 		if err != nil {
 			return nil, projectMapOut{}, err
 		}
 		return nil, projectMapOut{
 			Routes: got.Routes, Commands: got.Commands, SQL: got.SQL,
-			Notice: "Text scan of source, not a running app. A route or command built only in PHP at runtime is not listed.",
+			Notice: "Text scan of source, not a running app. A route or command built only at runtime is not listed.",
 		}, nil
 	})
 
