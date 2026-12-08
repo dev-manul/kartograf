@@ -29,6 +29,6 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "go-app-lib.name" . }}
+  name: {{ include "app-lib.name" . }}
   port: {{ .Values.service.port }}
 {{- end }}

@@ -125,7 +125,7 @@ func TestManifest(t *testing.T) {
 		dep + " references " + v + "resources.limits.cpu": true, // through $res
 		dep + " references " + v + "probes.liveness.path": true, // through with
 		dep + " references " + v + "app.time-zone":        true, // index with a literal key
-		svc + " calls go-app-lib.name()":                  true,
+		svc + " calls app-lib.name()":                  true,
 		svc + " references " + v + "service.enabled":      true,
 		svc + " references " + v + "service.port":         true,
 	} {
@@ -200,7 +200,7 @@ func TestChartDependencies(t *testing.T) {
 	for _, i := range fi.Imports {
 		got[i.Alias] = i.FQN
 	}
-	if got["go-app-lib"] != "oci://registry.example.com/charts/go-app/go-app-lib" || got["cache"] != "file://../redis/redis" {
+	if got["app-lib"] != "oci://registry.example.com/charts/app/app-lib" || got["cache"] != "file://../redis/redis" {
 		t.Errorf("imports: %v", got)
 	}
 }
