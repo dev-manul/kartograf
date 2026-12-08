@@ -25,6 +25,11 @@ type ExtractOptions struct {
 	// the chart name. Kept apart from Modules: a chart directory is not
 	// a package root for the code that may live next to it.
 	Charts map[string]string
+	// Pipelines maps CI configuration files (the entry file and what it
+	// includes locally) to the directory of the pipeline they belong
+	// to. Included files are ordinary YAML by name; only the entry file
+	// says they are CI.
+	Pipelines map[string]string
 }
 
 // Language is implemented once per supported language (php, ts, go, ...).
@@ -47,17 +52,47 @@ type Scoped interface {
 	Owns(path string, opts ExtractOptions) bool
 }
 
-var registry = map[string]Language{} // extension -> adapter
+// registry maps an extension to its adapters in registration order.
+// Several adapters may share one (".yaml" is a Helm values file and a
+// CI configuration); all but at most one of them are Scoped.
+var registry = map[string][]Language{}
 
 // Register makes an adapter available to the core. Called from the
-// adapter's init() or explicitly at startup.
+// adapter's init() or explicitly at startup. Registering an adapter
+// again replaces it.
 func Register(l Language) {
 	for _, ext := range l.Extensions() {
-		registry[strings.ToLower(ext)] = l
+		ext = strings.ToLower(ext)
+		replaced := false
+		for i, have := range registry[ext] {
+			if have.ID() == l.ID() {
+				registry[ext][i] = l
+				replaced = true
+			}
+		}
+		if !replaced {
+			registry[ext] = append(registry[ext], l)
+		}
 	}
 }
 
-// ForPath returns the adapter responsible for the given file, or nil.
+// ForPath reports whether any adapter handles the file's extension,
+// returning the first one. It is the cheap candidate check; Resolve
+// picks the adapter that actually extracts the file.
 func ForPath(path string) Language {
-	return registry[strings.ToLower(filepath.Ext(path))]
+	if ls := registry[strings.ToLower(filepath.Ext(path))]; len(ls) > 0 {
+		return ls[0]
+	}
+	return nil
+}
+
+// Resolve returns the adapter that extracts the file: the first one
+// registered for its extension that is not Scoped, or owns the path.
+func Resolve(path string, opts ExtractOptions) Language {
+	for _, l := range registry[strings.ToLower(filepath.Ext(path))] {
+		if s, ok := l.(Scoped); !ok || s.Owns(path, opts) {
+			return l
+		}
+	}
+	return nil
 }

@@ -41,6 +41,7 @@ that is intentional, add `-tags sqlite_fts5` or use make.
   tree-sitter adapters.
 - `internal/lang/helm` — Helm charts: `text/template/parse` for
   templates, yaml.v3 for values and Chart.yaml.
+- `internal/lang/gitlabci` — GitLab CI: jobs, `extends`, variables.
 - `internal/lang/envref` — environment variable references shared
   by the code adapters.
 - `internal/enrich` — go/types pass and PHPStan rule scaffolding +
@@ -101,6 +102,17 @@ that is intentional, add `-tags sqlite_fts5` or use make.
   values reference inside a `define` is `resolved=false` (the context
   is the caller's). `define` ranges come from a hand scan of the
   actions: the parser keeps no end position for them.
+- **Shared extensions**: the registry keeps several adapters per
+  extension; `lang.Resolve(path, opts)` picks the first that is not
+  `Scoped` or owns the path, `lang.ForPath` is only the cheap "does
+  anyone handle this extension" check. A second unscoped adapter for
+  an extension would shadow everything after it.
+- **GitLab CI specifics**: a pipeline is `.gitlab-ci.yml` plus its
+  `include: local:` files, found by the indexer after the walk
+  (`ExtractOptions.Pipelines`: file -> pipeline directory); all of
+  them share the FQN prefix `<dir>/.gitlab-ci#`. Jobs are classes so
+  `extends` rides the hierarchy tools. YAML anchors do not cross
+  files (GitLab rejects that too), so aliases resolve per file.
 - **Environment variables** have one language-neutral FQN,
   `env#NAME` (`internal/lang/envref`). Code adapters add `references`
   edges with `envref.Attach` — a regex scan run *after* the symbol

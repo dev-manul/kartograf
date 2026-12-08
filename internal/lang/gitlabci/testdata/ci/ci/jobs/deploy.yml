@@ -1,0 +1,26 @@
+# Shared deploy steps.
+.deploy:
+  stage: deploy
+  variables:
+    NAMESPACE: apps
+    VALUES_FILE: ${APP}/values/${ENV}.yaml
+  script:
+    - helm upgrade --install ${APP} ${APP} --values ${VALUES_FILE}
+
+deploy:api:
+  extends: .deploy
+  needs:
+    - build
+    - job: lint
+      optional: true
+    - project: other/repo
+      job: package
+  variables:
+    APP: api
+    ENV: production
+  after_script:
+    - !reference [.hooks, after_script]
+
+.hooks:
+  after_script:
+    - echo done

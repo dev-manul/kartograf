@@ -42,7 +42,7 @@ func newOutlineCmd() *cobra.Command {
 }
 
 func extractPath(path string) (*model.FileIndex, error) {
-	adapter := lang.ForPath(path)
+	adapter := lang.Resolve(path, lang.ExtractOptions{})
 	if adapter == nil {
 		return nil, fmt.Errorf("%s: no language adapter for this file type", path)
 	}

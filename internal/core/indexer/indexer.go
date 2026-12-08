@@ -5,6 +5,7 @@
 package indexer
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -12,6 +13,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"sync"
@@ -19,6 +21,7 @@ import (
 
 	"github.com/go-git/go-billy/v5/osfs"
 	gitignore "github.com/go-git/go-git/v5/plumbing/format/gitignore"
+	"gopkg.in/yaml.v3"
 
 	"github.com/dev-manul/kartograf/internal/core/config"
 	"github.com/dev-manul/kartograf/internal/core/lang"
@@ -181,7 +184,7 @@ func process(opts Options, known map[string]store.FileMeta, scope lang.ExtractOp
 		// back): refresh it so future runs stay on the fast path.
 		return result{entry: e, unchanged: true, touch: true}
 	}
-	adapter := lang.ForPath(e.rel)
+	adapter := lang.Resolve(e.rel, scope)
 	if adapter == nil {
 		return result{entry: e, err: fmt.Errorf("no language adapter")}
 	}
@@ -289,15 +292,117 @@ func collect(root string, cfg config.Config) ([]entry, lang.ExtractOptions, erro
 	}
 	// Scoped adapters can only answer once the whole tree is known:
 	// the Chart.yaml that makes a file theirs may be met after it.
-	scope := lang.ExtractOptions{Modules: modules, Charts: charts}
+	scope := lang.ExtractOptions{Modules: modules, Charts: charts, Pipelines: pipelines(root, entries)}
 	kept := entries[:0]
 	for _, e := range entries {
-		if s, ok := lang.ForPath(e.rel).(lang.Scoped); ok && !s.Owns(e.rel, scope) {
+		if lang.Resolve(e.rel, scope) == nil {
 			continue
 		}
 		kept = append(kept, e)
 	}
 	return kept, scope, nil
+}
+
+// ciEntry is the file a GitLab pipeline starts from.
+const ciEntry = ".gitlab-ci.yml"
+
+// pipelines finds CI configuration among the candidates: every entry
+// file and, transitively, the files it includes with `local:`. The
+// result maps each file to the directory of its pipeline.
+func pipelines(root string, entries []entry) map[string]string {
+	out := map[string]string{}
+	var queue []string
+	for _, e := range entries {
+		if !e.vendor && filepath.Base(e.rel) == ciEntry {
+			out[e.rel] = filepath.ToSlash(filepath.Dir(e.rel))
+			queue = append(queue, e.rel)
+		}
+	}
+	for len(queue) > 0 {
+		file := queue[0]
+		queue = queue[1:]
+		dir := out[file]
+		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(file)))
+		if err != nil {
+			continue
+		}
+		for _, pattern := range localIncludes(data) {
+			// GitLab resolves local includes from the repository root,
+			// with or without a leading slash.
+			pattern = strings.TrimPrefix(pattern, "/")
+			if dir != "." {
+				pattern = dir + "/" + pattern
+			}
+			match := globRegexp(pattern)
+			for _, e := range entries {
+				if _, seen := out[e.rel]; !seen && !e.vendor && match.MatchString(e.rel) {
+					out[e.rel] = dir
+					queue = append(queue, e.rel)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// localIncludes lists the `include: local:` paths of a CI file, in any
+// of the shapes GitLab accepts: a string, a list of strings, or
+// mappings with a `local` key.
+func localIncludes(data []byte) []string {
+	var doc struct {
+		Include yaml.Node `yaml:"include"`
+	}
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	var out []string
+	for dec.Decode(&doc) == nil {
+		var visit func(n *yaml.Node)
+		visit = func(n *yaml.Node) {
+			switch n.Kind {
+			case yaml.ScalarNode:
+				if strings.HasSuffix(n.Value, ".yml") || strings.HasSuffix(n.Value, ".yaml") {
+					if !strings.Contains(n.Value, "://") {
+						out = append(out, n.Value)
+					}
+				}
+			case yaml.SequenceNode:
+				for _, c := range n.Content {
+					visit(c)
+				}
+			case yaml.MappingNode:
+				for i := 0; i+1 < len(n.Content); i += 2 {
+					if n.Content[i].Value == "local" {
+						visit(n.Content[i+1])
+					}
+				}
+			}
+		}
+		visit(&doc.Include)
+		doc.Include = yaml.Node{}
+	}
+	return out
+}
+
+// globRegexp compiles a path pattern with `*` (within a directory) and
+// `**` (across directories).
+func globRegexp(pattern string) *regexp.Regexp {
+	var b strings.Builder
+	b.WriteString("^")
+	for i := 0; i < len(pattern); i++ {
+		switch {
+		case strings.HasPrefix(pattern[i:], "**/"):
+			b.WriteString("(?:.*/)?")
+			i += 2
+		case strings.HasPrefix(pattern[i:], "**"):
+			b.WriteString(".*")
+			i++
+		case pattern[i] == '*':
+			b.WriteString("[^/]*")
+		default:
+			b.WriteString(regexp.QuoteMeta(pattern[i : i+1]))
+		}
+	}
+	b.WriteString("$")
+	return regexp.MustCompile(b.String())
 }
 
 // readChartName extracts the top-level "name" from a Chart.yaml.

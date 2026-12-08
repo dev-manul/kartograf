@@ -36,7 +36,7 @@ spec:
 		"api/values/production.yaml": "app:\n  replicaCount: 3\n",
 		"api/values/stagings.yaml":   "app:\n  replicaCount: 1\n",
 		// Not part of any chart: must stay out of the index.
-		".gitlab-ci.yml":            "stages: [build]\n",
+		"docker-compose.yml":        "services: {}\n",
 		"docs/values/example.yaml":  "app:\n  replicaCount: 9\n",
 		"docs/templates/notes.yaml": "kind: Deployment\n",
 	} {

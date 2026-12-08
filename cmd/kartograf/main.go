@@ -8,6 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/dev-manul/kartograf/internal/lang/gitlabci"
 	"github.com/dev-manul/kartograf/internal/lang/golang"
 	"github.com/dev-manul/kartograf/internal/lang/helm"
 	"github.com/dev-manul/kartograf/internal/lang/php"
@@ -21,6 +22,7 @@ func main() {
 	golang.Register()
 	ts.Register()
 	helm.Register()
+	gitlabci.Register()
 
 	root := &cobra.Command{
 		Use:           "kartograf",

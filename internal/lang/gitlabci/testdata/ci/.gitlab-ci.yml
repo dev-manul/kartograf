@@ -1,0 +1,22 @@
+stages:
+  - build
+  - deploy
+
+variables:
+  IMAGE_TAG: $CI_COMMIT_SHORT_SHA
+  REGION:
+    value: eu
+    description: where to deploy
+
+include:
+  - local: ci/jobs/*.yml
+  - component: gitlab.example.com/ci/catalog/build@1
+
+.notify: &notify
+  - echo "deployed $APP"
+
+build:
+  stage: build
+  script:
+    - make image
+  after_script: *notify

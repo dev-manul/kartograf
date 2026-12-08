@@ -13,7 +13,7 @@ Builds a code map of a project (symbols, references, call graph) and
 serves it to AI agents over MCP. Parsing is tree-sitter based, the
 core is language-agnostic; **PHP**, **Go** and **TypeScript/JavaScript**
 adapters are implemented, plus **Helm** charts (named templates and
-values).
+values) and **GitLab CI** pipelines (jobs and their variables).
 
 ## Features
 
@@ -38,6 +38,15 @@ values).
   manifest (`api/templates/deployment#Deployment`) is the enclosing
   symbol of what its YAML document reads. YAML outside a chart is not
   indexed.
+- GitLab CI pipelines: `.gitlab-ci.yml` and the files it includes
+  with `local:` (globs and nested includes followed). A job or hidden
+  template is a class (`web/.gitlab-ci#deploy:api`), `extends` is a
+  hierarchy edge — `class_hierarchy` on a template lists the jobs
+  built from it — and `needs`, `!reference` and YAML aliases are
+  references. A job's variables are its members with the value in
+  the signature, which is what tells one deploy job from another.
+  Jobs that come from CI components or other projects are not
+  resolved.
 - Environment variables join a deployment to the code it configures,
   across languages: `env#DATABASE_URL` is declared where a chart sets
   it (an `env:` block of a values file, in either the map or the
@@ -321,6 +330,7 @@ indexed bypassing gitignore and flagged as vendor.
   tree-sitter adapters.
 - `internal/lang/helm` — Helm chart adapter (text/template parser and
   yaml.v3, no tree-sitter).
+- `internal/lang/gitlabci` — GitLab CI adapter (yaml.v3).
 - `internal/enrich` — go/types and PHPStan enrichment.
 - `internal/mcpserver` — MCP tools over the query engine.
 - `internal/taskctx` — per-branch working notes, outside the index.
