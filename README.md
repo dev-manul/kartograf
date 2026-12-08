@@ -52,7 +52,7 @@ values).
 - Per-branch handoff note (`get_task_context` / `put_task_context`):
   what was done, key files, decisions, and what is left, stored in the
   git common dir. The agent writes it when work pauses, so a new chat
-  days later can resume the task. Up to 4 KiB.
+  days later can resume the task. Up to 8 KiB.
 
 ## Quick install (let your AI agent do it)
 
@@ -135,7 +135,7 @@ built once after the load), warm run ~1.5s.
 | `search_code` | Full-text search over file contents: string literals, SQL, config keys |
 | `project_map` | Routes, commands and SQL strings written in source, without running PHP |
 | `get_task_context` | Handoff note for a branch (skip when `<kartograf_task>` for it is already in the chat) |
-| `put_task_context` | Write that handoff when work pauses, so a later chat can resume it (4 KiB; a blank body deletes it) |
+| `put_task_context` | Write that handoff when work pauses, so a later chat can resume it (8 KiB; a blank body deletes it) |
 | `list_task_contexts` | Other branches that have a handoff |
 | `find_task` | Branches whose names match a task id, including nested repositories |
 | `branch_changes` | Files and symbols a branch changed since the default branch, for work that has no handoff |
@@ -170,7 +170,7 @@ A handoff note per git branch lets a new chat resume work days later:
 what the task was, what changed (key files and symbols), which
 decisions were made and why, what is left, and how to verify. The
 agent writes it when work pauses, not on every turn. One note is at
-most 4 KiB. Paths named in the note that were committed afterwards
+most 8 KiB. Paths named in the note that were committed afterwards
 come back as `staleFiles`, so a later chat can see the code has moved.
 
 When the served root is a folder of repositories and not a checkout

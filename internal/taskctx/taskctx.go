@@ -23,9 +23,10 @@ import (
 
 // MaxBody is the maximum stored note size in bytes. A note is a handoff
 // for a later chat (what was done, why, what is left), written once
-// when work pauses. 4 KiB is enough for that in Russian, where each
-// letter is two bytes, and small enough to inject once per session.
-const MaxBody = 4 << 10
+// when work pauses. 8 KiB holds a full handoff in a two-byte script
+// (notes for multi-day work ran at 2.5 to 3.8 KiB and hit the former
+// 4 KiB cap), and is still small enough to inject once per session.
+const MaxBody = 8 << 10
 
 // now is replaced in tests so list order does not depend on the clock.
 var now = time.Now
