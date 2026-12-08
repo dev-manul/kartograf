@@ -333,6 +333,34 @@ func (e *Engine) References(fqn string, limit int, f EdgeFilter) ([]EdgeHit, err
 	for i := range hits {
 		applyAlias(&hits[i], fqn, aliases)
 	}
+	// A read of the enclosing key takes this one with it (a whole
+	// config branch passed on or serialized). Such edges keep the key
+	// they name and are heuristic: the reader may not use this part.
+	outer, err := e.enclosingProperties(fqn)
+	if err != nil {
+		return nil, err
+	}
+	if len(outer) > 0 {
+		placeholders := strings.Repeat("?, ", len(outer)-1) + "?"
+		args := make([]any, 0, len(outer)+len(condArgs))
+		for _, o := range outer {
+			args = append(args, o)
+		}
+		args = append(args, condArgs...)
+		rows, err := e.s.DB().Query(`SELECT `+edgeCols+`
+			WHERE e.kind != 'reexports' AND e.to_fqn IN (`+placeholders+`)`+cond, args...)
+		if err != nil {
+			return nil, err
+		}
+		part, err := scanEdges(rows)
+		if err != nil {
+			return nil, err
+		}
+		for i := range part {
+			part[i].Resolved = false
+		}
+		hits = append(hits, part...)
+	}
 	sort.SliceStable(hits, func(i, j int) bool {
 		if hits[i].Resolved != hits[j].Resolved {
 			return hits[i].Resolved
@@ -347,6 +375,38 @@ func (e *Engine) References(fqn string, limit int, f EdgeFilter) ([]EdgeHit, err
 		hits = hits[:limit]
 	}
 	return hits, nil
+}
+
+// enclosingProperties lists the properties a nested property sits in,
+// innermost first: for a config key a.b.c these are a.b and a. Members
+// of classes are not nested properties and yield nothing.
+func (e *Engine) enclosingProperties(fqn string) ([]string, error) {
+	var out []string
+	cur := fqn
+	for depth := 0; depth < 16; depth++ {
+		var kind, container string
+		err := e.s.DB().QueryRow(`SELECT kind, container FROM symbols WHERE fqn = ? LIMIT 1`, cur).Scan(&kind, &container)
+		if err == sql.ErrNoRows {
+			break
+		}
+		if err != nil {
+			return nil, err
+		}
+		if kind != "property" || container == "" {
+			break
+		}
+		var parentKind string
+		err = e.s.DB().QueryRow(`SELECT kind FROM symbols WHERE fqn = ? LIMIT 1`, container).Scan(&parentKind)
+		if err == sql.ErrNoRows || parentKind != "property" {
+			break
+		}
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, container)
+		cur = container
+	}
+	return out, nil
 }
 
 // Callers returns call edges into a callable. For methods, the class

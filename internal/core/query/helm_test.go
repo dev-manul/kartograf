@@ -129,3 +129,64 @@ func TestEnvAcrossLanguages(t *testing.T) {
 		t.Errorf("References(env#DATABASE_URL) = %+v, %v", refs, err)
 	}
 }
+
+// valuesEngine indexes a chart whose template reads one key directly,
+// one branch as a whole and one key no values file sets.
+func valuesEngine(t *testing.T) *Engine {
+	t.Helper()
+	helm.Register()
+	root := t.TempDir()
+	for rel, content := range map[string]string{
+		"api/Chart.yaml": "apiVersion: v2\nname: api\n",
+		"api/templates/deployment.yaml": `kind: Deployment
+spec:
+  replicas: {{ .Values.app.replicaCount }}
+  resources: {{ toYaml .Values.resources | nindent 4 }}
+  host: {{ .Values.ingress.host }}
+`,
+		"api/values/production.yaml": `app:
+  replicaCount: 3
+  legacyFlag: true
+resources:
+  limits:
+    cpu: 500m
+old:
+  unused:
+    deep: 1
+  alsoUnused: 2
+`,
+	} {
+		p := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s, err := store.Open(filepath.Join(t.TempDir(), "index.db"), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	if _, err := indexer.Run(indexer.Options{Root: root, Store: s, Cfg: config.Default()}); err != nil {
+		t.Fatal(err)
+	}
+	return New(s, root)
+}
+
+func TestWholeBranchRead(t *testing.T) {
+	e := valuesEngine(t)
+
+	// toYaml .Values.resources reads resources.limits.cpu with it; the
+	// edge keeps the key it names and is marked heuristic.
+	refs, err := e.References("api#Values.resources.limits.cpu", 10, EdgeFilter{})
+	if err != nil || len(refs) != 1 || refs[0].To != "api#Values.resources" || refs[0].Resolved {
+		t.Errorf("References(resources.limits.cpu) = %+v, %v", refs, err)
+	}
+	// A direct read stays exact and is not doubled by its parent.
+	refs, err = e.References("api#Values.app.replicaCount", 10, EdgeFilter{})
+	if err != nil || len(refs) != 1 || !refs[0].Resolved {
+		t.Errorf("References(app.replicaCount) = %+v, %v", refs, err)
+	}
+}
