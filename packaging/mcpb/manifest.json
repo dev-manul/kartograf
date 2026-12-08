@@ -3,8 +3,8 @@
   "name": "kartograf",
   "display_name": "kartograf",
   "version": "0.0.0",
-  "description": "Code map (symbols, references, call graph) of PHP, Go and TypeScript projects for AI agents.",
-  "long_description": "kartograf indexes a project with tree-sitter into SQLite (incremental, FTS5) and serves it over MCP: symbol search, declarations with source, references, callers and callees, class hierarchy, impact analysis, full-text code search and a per-branch handoff note that lets a new chat resume a task. PHP, Go and TypeScript/JavaScript are supported; an optional enrichment layer (go/types, PHPStan) adds exact type-resolved edges. Everything runs locally; the index lives in the user cache directory.",
+  "description": "Code map (symbols, references, call graph) of PHP, Go, TypeScript and Helm projects for AI agents.",
+  "long_description": "kartograf indexes a project with tree-sitter into SQLite (incremental, FTS5) and serves it over MCP: symbol search, declarations with source, references, callers and callees, class hierarchy, impact analysis, full-text code search and a per-branch handoff note that lets a new chat resume a task. PHP, Go and TypeScript/JavaScript are supported, plus Helm charts (named templates, values keys and where templates read them); an optional enrichment layer (go/types, PHPStan) adds exact type-resolved edges. Everything runs locally; the index lives in the user cache directory.",
   "author": {
     "name": "dev-manul",
     "url": "https://github.com/dev-manul"
@@ -29,7 +29,7 @@
     }
   },
   "tools": [],
-  "keywords": ["code-map", "call-graph", "code-search", "tree-sitter", "php", "go", "typescript"],
+  "keywords": ["code-map", "call-graph", "code-search", "tree-sitter", "php", "go", "typescript", "helm"],
   "license": "MIT",
   "compatibility": {
     "platforms": ["darwin", "linux"]

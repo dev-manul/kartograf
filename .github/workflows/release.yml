@@ -120,7 +120,7 @@ jobs:
     steps:
       - run: curl -fsSL -o server.json "https://github.com/${{ github.repository }}/releases/download/$VERSION/server.json"
       - name: Install mcp-publisher
-        run: curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
+        run: curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/download/v1.8.23/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
       - run: ./mcp-publisher login github-oidc
       - run: ./mcp-publisher publish server.json
 

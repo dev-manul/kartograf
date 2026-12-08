@@ -157,7 +157,7 @@ present and that only the legend's emojis are used (🏎️ Go, 🏠 local,
 🍎 macOS, 🐧 Linux):
 
 ```markdown
-- [dev-manul/kartograf](https://github.com/dev-manul/kartograf) [![dev-manul/kartograf MCP server](https://glama.ai/mcp/servers/dev-manul/kartograf/badges/score.svg)](https://glama.ai/mcp/servers/dev-manul/kartograf) 🏎️ 🏠 🍎 🐧 - Code map (symbols, references, call graph) for PHP, Go and TypeScript codebases: incremental tree-sitter + SQLite index, impact analysis and per-branch handoff notes.
+- [dev-manul/kartograf](https://github.com/dev-manul/kartograf) [![dev-manul/kartograf MCP server](https://glama.ai/mcp/servers/dev-manul/kartograf/badges/score.svg)](https://glama.ai/mcp/servers/dev-manul/kartograf) 🏎️ 🏠 🍎 🐧 - Code map (symbols, references, call graph) for PHP, Go and TypeScript codebases and Helm charts: incremental tree-sitter + SQLite index, impact analysis and per-branch handoff notes.
 ```
 
 If Glama gives the server a different path, use that path in both
