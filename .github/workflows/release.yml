@@ -28,13 +28,14 @@ jobs:
     strategy:
       matrix:
         include:
-          - os: macos-latest # Apple Silicon, native
+          # One macOS job builds both binaries: Apple clang targets
+          # x86_64 from arm64 out of the box, and hosted macOS runners
+          # are scarce — a second job often never gets one, which
+          # cancels it and skips the release.
+          - os: macos-latest
             artifact: kartograf-darwin-arm64
-          - os: macos-latest # Intel via cross-compile: Apple clang targets
-            # x86_64 from arm64 out of the box, and macos-13 Intel
-            # runners are deprecated/scarce (jobs hang in queue).
-            artifact: kartograf-darwin-amd64
-            goarch: amd64
+            cross_goarch: amd64
+            cross_artifact: kartograf-darwin-amd64
           - os: ubuntu-latest
             artifact: kartograf-linux-amd64
           - os: ubuntu-24.04-arm
@@ -47,13 +48,26 @@ jobs:
           go-version-file: go.mod
       - run: make build VERSION=v0.1.${{ github.run_number }}
         env:
-          GOARCH: ${{ matrix.goarch }}
           CGO_ENABLED: "1"
       - run: mv bin/kartograf ${{ matrix.artifact }}
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact }}
           path: ${{ matrix.artifact }}
+      - name: Cross-compile ${{ matrix.cross_artifact }}
+        if: matrix.cross_artifact
+        run: |
+          make build VERSION=v0.1.${{ github.run_number }}
+          mv bin/kartograf ${{ matrix.cross_artifact }}
+          file ${{ matrix.cross_artifact }}
+        env:
+          GOARCH: ${{ matrix.cross_goarch }}
+          CGO_ENABLED: "1"
+      - uses: actions/upload-artifact@v7
+        if: matrix.cross_artifact
+        with:
+          name: ${{ matrix.cross_artifact }}
+          path: ${{ matrix.cross_artifact }}
 
   release:
     needs: build
